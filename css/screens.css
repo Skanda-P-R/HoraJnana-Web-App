@@ -1,0 +1,375 @@
+/* ==========================================================================
+   HoraJnana Screen-Specific Styles
+   ========================================================================== */
+
+/* -----------------------------------------
+   Home Screen
+   ----------------------------------------- */
+.home-hora-card {
+  text-align: center;
+  padding: 20px 16px;
+}
+
+.home-hora-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.home-hora-value {
+  font-size: 2.25rem;
+  font-weight: 700;
+  margin: 6px 0;
+}
+
+.home-hora-remaining {
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.home-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  text-align: center;
+}
+
+.summary-item-label {
+  font-size: 0.75rem;
+  color: var(--color-on-surface-variant);
+  margin-bottom: 2px;
+}
+
+.summary-item-value {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.home-menu-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.menu-card {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  gap: 10px;
+  text-align: center;
+}
+
+.menu-card-icon {
+  width: 36px;
+  height: 36px;
+  color: var(--color-primary);
+}
+
+.menu-card-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.menu-card-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* -----------------------------------------
+   Panchanga, Solar & Muhurta Screens
+   ----------------------------------------- */
+.section-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.section-header-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  margin-bottom: 4px;
+}
+
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.detail-row:not(:last-child) {
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+}
+
+.detail-row-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.detail-row-val {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.detail-row-ends {
+  font-size: 0.75rem;
+  color: var(--color-on-surface-variant);
+}
+
+/* -----------------------------------------
+   Hora Detail Screen
+   ----------------------------------------- */
+.hora-selector-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.hora-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hora-row-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface-variant);
+  font-size: 0.9375rem;
+  transition: all 0.2s ease;
+}
+
+.hora-row-item.active {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  font-weight: 700;
+  box-shadow: var(--elevation-1);
+}
+
+/* -----------------------------------------
+   Kundali Screens (Transit & Birth)
+   ----------------------------------------- */
+.kundali-preview-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  flex: 1;
+  min-height: 320px;
+}
+
+.kundali-svg-wrapper {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.kundali-svg-wrapper svg,
+.kundali-svg-wrapper img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-1);
+  background: white;
+}
+
+.dasha-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background-color: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.dasha-crumb-clickable {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.dasha-period-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface-variant);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.dasha-period-card:active {
+  filter: brightness(0.95);
+}
+
+.chart-style-icon-box {
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chart-style-icon-box svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* -----------------------------------------
+   Locations Screen
+   ----------------------------------------- */
+.location-list-item {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  cursor: pointer;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+  user-select: none;
+}
+
+.location-list-item:active {
+  background-color: var(--color-surface-variant);
+}
+
+.location-item-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.location-item-subtitle {
+  font-size: 0.8125rem;
+  color: var(--color-on-surface-variant);
+  margin-top: 2px;
+}
+
+/* -----------------------------------------
+   Settings Screen
+   ----------------------------------------- */
+.theme-mode-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--color-outline);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.theme-mode-swatch.selected {
+  border: 3px solid #BA1A1A;
+}
+
+.color-swatch-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 1px solid var(--color-outline);
+  transition: transform 0.15s ease;
+}
+
+.color-swatch-circle.selected {
+  border: 3px solid #BA1A1A;
+  transform: scale(1.08);
+}
+
+/* -----------------------------------------
+   Login & Location Permission Screens
+   ----------------------------------------- */
+.hero-screen-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 24px;
+  flex: 1;
+  min-height: 80vh;
+}
+
+.hero-screen-icon {
+  width: 72px;
+  height: 72px;
+  color: var(--color-primary);
+  margin-bottom: 24px;
+}
+
+.hero-screen-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints for Tablet & Desktop
+   ========================================================================== */
+
+@media (min-width: 600px) {
+  .home-summary-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .home-menu-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .menu-card {
+    aspect-ratio: 1.2;
+  }
+}
+
+@media (min-width: 768px) {
+  .home-menu-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .menu-card {
+    aspect-ratio: 1;
+    padding: 12px;
+  }
+
+  /* Responsive Multi-Column Layouts */
+  .responsive-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .responsive-3col {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .responsive-4col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .responsive-4col {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+}
