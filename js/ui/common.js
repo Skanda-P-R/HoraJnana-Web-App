@@ -103,6 +103,240 @@ export function showConfirmDialog({ title, text, confirmText = 'OK', cancelText 
   });
 }
 
+const MONTH_NAMES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_NAMES_KN = ['ಜನವರಿ', 'ಫೆಬ್ರವರಿ', 'ಮಾರ್ಚ್', 'ಏಪ್ರಿಲ್', 'ಮೇ', 'ಜೂನ್', 'ಜುಲೈ', 'ಆಗಸ್ಟ್', 'ಸೆಪ್ಟೆಂಬರ್', 'ಅಕ್ಟೋಬರ್', 'ನವೆಂಬರ್', 'ಡಿಸೆಂಬರ್'];
+const WEEKDAYS_EN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const WEEKDAYS_KN = ['ಭಾ', 'ಸೋ', 'ಮಂ', 'ಬು', 'ಗು', 'ಶು', 'ಶ'];
+
+export function showDatePickerModal({ currentDate = new Date(), onSelect, lang = 'en' }) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+
+  const card = document.createElement('div');
+  card.className = 'modal-card';
+  card.style.maxWidth = '360px';
+
+  let viewYear = currentDate.getFullYear();
+  let viewMonth = currentDate.getMonth();
+  let selectedDateObj = new Date(currentDate.getTime());
+
+  function renderCalendar() {
+    const isKn = lang === 'kn';
+    const monthNames = isKn ? MONTH_NAMES_KN : MONTH_NAMES_EN;
+    const weekdays = isKn ? WEEKDAYS_KN : WEEKDAYS_EN;
+
+    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+    const today = new Date();
+    const isCurrentMonth = today.getFullYear() === viewYear && today.getMonth() === viewMonth;
+    const todayDate = today.getDate();
+
+    const isSelectedMonth = selectedDateObj.getFullYear() === viewYear && selectedDateObj.getMonth() === viewMonth;
+    const selectedDay = selectedDateObj.getDate();
+
+    let yearsOptions = '';
+    const currentYear = new Date().getFullYear();
+    for (let y = currentYear + 10; y >= 1920; y--) {
+      yearsOptions += `<option value="${y}" ${y === viewYear ? 'selected' : ''}>${y}</option>`;
+    }
+
+    card.innerHTML = `
+      <div class="datepicker-header">
+        <div class="datepicker-month-year">
+          <span>${monthNames[viewMonth]}</span>
+          <select id="dp-year-select">${yearsOptions}</select>
+        </div>
+        <div style="display: flex; gap: 4px;">
+          <button type="button" id="dp-prev-month" class="icon-btn" aria-label="Previous Month">
+            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+          </button>
+          <button type="button" id="dp-next-month" class="icon-btn" aria-label="Next Month">
+            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="datepicker-weekdays">
+        ${weekdays.map(w => `<div>${w}</div>`).join('')}
+      </div>
+
+      <div class="datepicker-days-grid" id="dp-days-grid">
+        ${Array(firstDay).fill('<div class="datepicker-day empty"></div>').join('')}
+        ${Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => {
+          const isSel = isSelectedMonth && d === selectedDay;
+          const isTod = isCurrentMonth && d === todayDate;
+          let cls = 'datepicker-day';
+          if (isSel) cls += ' selected';
+          if (isTod) cls += ' today';
+          return `<button type="button" class="${cls}" data-day="${d}">${d}</button>`;
+        }).join('')}
+      </div>
+
+      <div class="modal-actions" style="margin-top: 16px;">
+        <button type="button" id="dp-today-btn" class="btn btn-text">${isKn ? 'ಇಂದು' : 'Today'}</button>
+        <div style="flex: 1;"></div>
+        <button type="button" id="dp-cancel-btn" class="btn btn-text">${t('Cancel', lang)}</button>
+        <button type="button" id="dp-ok-btn" class="btn btn-primary">${t('OK', lang)}</button>
+      </div>
+    `;
+
+    card.querySelector('#dp-year-select').addEventListener('change', (e) => {
+      viewYear = parseInt(e.target.value, 10);
+      renderCalendar();
+    });
+
+    card.querySelector('#dp-prev-month').addEventListener('click', () => {
+      viewMonth--;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear--;
+      }
+      renderCalendar();
+    });
+
+    card.querySelector('#dp-next-month').addEventListener('click', () => {
+      viewMonth++;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear++;
+      }
+      renderCalendar();
+    });
+
+    card.querySelectorAll('.datepicker-day[data-day]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const day = parseInt(btn.getAttribute('data-day'), 10);
+        selectedDateObj = new Date(viewYear, viewMonth, day);
+        renderCalendar();
+      });
+    });
+
+    card.querySelector('#dp-today-btn').addEventListener('click', () => {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+      selectedDateObj = now;
+      renderCalendar();
+    });
+
+    card.querySelector('#dp-cancel-btn').addEventListener('click', () => {
+      overlay.remove();
+    });
+
+    card.querySelector('#dp-ok-btn').addEventListener('click', () => {
+      overlay.remove();
+      if (onSelect) onSelect(selectedDateObj);
+    });
+  }
+
+  renderCalendar();
+  overlay.appendChild(card);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+  document.body.appendChild(overlay);
+}
+
+export function showTimePickerModal({ currentTime = new Date(), onSelect, lang = 'en' }) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+
+  const card = document.createElement('div');
+  card.className = 'modal-card';
+  card.style.maxWidth = '340px';
+
+  let hours = currentTime.getHours();
+  let minutes = currentTime.getMinutes();
+  const isKn = lang === 'kn';
+
+  function updateDisplay() {
+    const pad = (n) => String(n).padStart(2, '0');
+    card.querySelector('#tp-hour-val').textContent = pad(hours);
+    card.querySelector('#tp-min-val').textContent = pad(minutes);
+  }
+
+  const pad = (n) => String(n).padStart(2, '0');
+
+  card.innerHTML = `
+    <h3 class="title-medium" style="text-align: center; color: var(--color-primary);">
+      ${isKn ? 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ' : 'Select Time'}
+    </h3>
+
+    <div class="timepicker-container">
+      <!-- Hours Column -->
+      <div class="timepicker-col">
+        <button type="button" id="tp-hour-inc" class="timepicker-btn" aria-label="Increase Hour">
+          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+        </button>
+        <div id="tp-hour-val" class="timepicker-digit">${pad(hours)}</div>
+        <button type="button" id="tp-hour-dec" class="timepicker-btn" aria-label="Decrease Hour">
+          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+        </button>
+      </div>
+
+      <div class="timepicker-colon">:</div>
+
+      <!-- Minutes Column -->
+      <div class="timepicker-col">
+        <button type="button" id="tp-min-inc" class="timepicker-btn" aria-label="Increase Minute">
+          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+        </button>
+        <div id="tp-min-val" class="timepicker-digit">${pad(minutes)}</div>
+        <button type="button" id="tp-min-dec" class="timepicker-btn" aria-label="Decrease Minute">
+          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" id="tp-now-btn" class="btn btn-text">${isKn ? 'ಈಗ' : 'Now'}</button>
+      <div style="flex: 1;"></div>
+      <button type="button" id="tp-cancel-btn" class="btn btn-text">${t('Cancel', lang)}</button>
+      <button type="button" id="tp-ok-btn" class="btn btn-primary">${t('OK', lang)}</button>
+    </div>
+  `;
+
+  card.querySelector('#tp-hour-inc').addEventListener('click', () => {
+    hours = (hours + 1) % 24;
+    updateDisplay();
+  });
+  card.querySelector('#tp-hour-dec').addEventListener('click', () => {
+    hours = (hours - 1 + 24) % 24;
+    updateDisplay();
+  });
+
+  card.querySelector('#tp-min-inc').addEventListener('click', () => {
+    minutes = (minutes + 1) % 60;
+    updateDisplay();
+  });
+  card.querySelector('#tp-min-dec').addEventListener('click', () => {
+    minutes = (minutes - 1 + 60) % 60;
+    updateDisplay();
+  });
+
+  card.querySelector('#tp-now-btn').addEventListener('click', () => {
+    const now = new Date();
+    hours = now.getHours();
+    minutes = now.getMinutes();
+    updateDisplay();
+  });
+
+  card.querySelector('#tp-cancel-btn').addEventListener('click', () => overlay.remove());
+  card.querySelector('#tp-ok-btn').addEventListener('click', () => {
+    overlay.remove();
+    const result = new Date(currentTime.getTime());
+    result.setHours(hours, minutes, 0, 0);
+    if (onSelect) onSelect(result);
+  });
+
+  overlay.appendChild(card);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+  document.body.appendChild(overlay);
+}
+
 export function renderDateSelector({ currentDate, onDateChange, lang = 'en' }) {
   const card = document.createElement('div');
   card.className = 'date-selector-card';
@@ -120,41 +354,29 @@ export function renderDateSelector({ currentDate, onDateChange, lang = 'en' }) {
     onDateChange(d);
   });
 
-  const displayBtn = document.createElement('div');
+  const displayBtn = document.createElement('button');
+  displayBtn.type = 'button';
   displayBtn.className = 'date-selector-display';
-  displayBtn.style.position = 'relative';
-  displayBtn.style.overflow = 'hidden';
+  displayBtn.style.background = 'transparent';
+  displayBtn.style.border = 'none';
+  displayBtn.style.color = 'inherit';
+  displayBtn.style.font = 'inherit';
   
   const dateFmt = currentDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
   displayBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor; pointer-events: none;">
+    <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;">
       <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/>
     </svg>
-    <span style="pointer-events: none;">${dateFmt}</span>
+    <span>${dateFmt}</span>
   `;
 
-  // Transparent native date input overlay for iOS/Android/Desktop touch compatibility
-  const dateInput = document.createElement('input');
-  dateInput.type = 'date';
-  dateInput.style.position = 'absolute';
-  dateInput.style.top = '0';
-  dateInput.style.left = '0';
-  dateInput.style.width = '100%';
-  dateInput.style.height = '100%';
-  dateInput.style.opacity = '0';
-  dateInput.style.cursor = 'pointer';
-  dateInput.style.zIndex = '5';
-  dateInput.style.webkitAppearance = 'none';
-  dateInput.value = formatDateToISO(currentDate);
-  dateInput.addEventListener('change', (e) => {
-    if (e.target.value) {
-      const parts = e.target.value.split('-');
-      const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-      onDateChange(d);
-    }
+  displayBtn.addEventListener('click', () => {
+    showDatePickerModal({
+      currentDate,
+      lang,
+      onSelect: onDateChange
+    });
   });
-
-  displayBtn.appendChild(dateInput);
 
   const nextBtn = document.createElement('button');
   nextBtn.className = 'icon-btn';

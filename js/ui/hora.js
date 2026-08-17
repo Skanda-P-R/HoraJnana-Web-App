@@ -2,7 +2,7 @@ import { router } from '../router.js';
 import { state } from '../state.js';
 import { repository } from '../repository.js';
 import { t } from '../i18n.js';
-import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, renderSpinner } from './common.js';
+import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, renderSpinner, showDatePickerModal, showTimePickerModal } from './common.js';
 
 export function renderHoraScreen(container) {
   const currentLang = state.state.lang;
@@ -65,25 +65,23 @@ export function renderHoraScreen(container) {
       <!-- Date & Time Selectors -->
       <div class="hora-selector-row">
         <!-- Date Selector Card -->
-        <div id="hora-date-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative; overflow: hidden;">
-          <div style="display: flex; justify-content: center; margin-bottom: 4px; color: var(--color-primary); pointer-events: none;">
+        <div id="hora-date-card" class="card card-clickable" style="padding: 12px; text-align: center; cursor: pointer;">
+          <div style="display: flex; justify-content: center; margin-bottom: 4px; color: var(--color-primary);">
             <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;">
               <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/>
             </svg>
           </div>
-          <span class="body-medium font-bold" style="pointer-events: none;">${dateDisplay}</span>
-          <input type="date" id="hora-date-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${formatDateToISO(selectedDate)}">
+          <span class="body-medium font-bold">${dateDisplay}</span>
         </div>
 
         <!-- Time Selector Card -->
-        <div id="hora-time-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative; overflow: hidden;">
-          <div style="display: flex; justify-content: center; margin-bottom: 4px; color: var(--color-primary); pointer-events: none;">
+        <div id="hora-time-card" class="card card-clickable" style="padding: 12px; text-align: center; cursor: pointer;">
+          <div style="display: flex; justify-content: center; margin-bottom: 4px; color: var(--color-primary);">
             <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;">
               <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/>
             </svg>
           </div>
-          <span class="body-medium font-bold" style="pointer-events: none;">${timeDisplay}</span>
-          <input type="time" id="hora-time-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${timeDisplay}">
+          <span class="body-medium font-bold">${timeDisplay}</span>
         </div>
       </div>
 
@@ -123,23 +121,27 @@ export function renderHoraScreen(container) {
     `;
 
     // Date picker binding
-    const dateInput = contentContainer.querySelector('#hora-date-input');
-    dateInput.addEventListener('change', (e) => {
-      if (e.target.value) {
-        const parts = e.target.value.split('-');
-        selectedDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        loadData();
-      }
+    contentContainer.querySelector('#hora-date-card').addEventListener('click', () => {
+      showDatePickerModal({
+        currentDate: selectedDate,
+        lang: currentLang,
+        onSelect: (newDate) => {
+          selectedDate = newDate;
+          loadData();
+        }
+      });
     });
 
     // Time picker binding
-    const timeInput = contentContainer.querySelector('#hora-time-input');
-    timeInput.addEventListener('change', (e) => {
-      if (e.target.value) {
-        const parts = e.target.value.split(':');
-        selectedTime.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10));
-        loadData();
-      }
+    contentContainer.querySelector('#hora-time-card').addEventListener('click', () => {
+      showTimePickerModal({
+        currentTime: selectedTime,
+        lang: currentLang,
+        onSelect: (newTime) => {
+          selectedTime = newTime;
+          loadData();
+        }
+      });
     });
   }
 

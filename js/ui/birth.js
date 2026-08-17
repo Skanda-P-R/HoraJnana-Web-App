@@ -3,7 +3,7 @@ import { state } from '../state.js';
 import { repository, formatDecimalYears } from '../repository.js';
 import { encryptKundaliData, decryptKundaliData } from '../crypto.js';
 import { t } from '../i18n.js';
-import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner, showSnackbar } from './common.js';
+import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner, showSnackbar, showDatePickerModal, showTimePickerModal } from './common.js';
 
 // In-memory locations cache so /locations is only called ONCE
 let cachedLocations = null;
@@ -99,16 +99,14 @@ export function renderBirthScreen(container) {
 
       <!-- Birth Date & Time Pickers Row -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <div id="birth-date-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative; overflow: hidden;">
-          <span class="label-small text-muted" style="pointer-events: none;">${t('Birth Date', currentLang)}</span>
-          <span id="birth-date-display" class="body-medium font-bold" style="margin-top: 4px; pointer-events: none;">${dateDisplay}</span>
-          <input type="date" id="birth-date-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${selectedDate ? formatDateToISO(selectedDate) : ''}">
+        <div id="birth-date-card" class="card card-clickable" style="padding: 12px; text-align: center; cursor: pointer;">
+          <span class="label-small text-muted">${t('Birth Date', currentLang)}</span>
+          <span id="birth-date-display" class="body-medium font-bold" style="margin-top: 4px;">${dateDisplay}</span>
         </div>
 
-        <div id="birth-time-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative; overflow: hidden;">
-          <span class="label-small text-muted" style="pointer-events: none;">${t('Birth Time', currentLang)}</span>
-          <span id="birth-time-display" class="body-medium font-bold" style="margin-top: 4px; pointer-events: none;">${timeDisplay}</span>
-          <input type="time" id="birth-time-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${selectedTime ? formatTimeToHHMM(selectedTime) : ''}">
+        <div id="birth-time-card" class="card card-clickable" style="padding: 12px; text-align: center; cursor: pointer;">
+          <span class="label-small text-muted">${t('Birth Time', currentLang)}</span>
+          <span id="birth-time-display" class="body-medium font-bold" style="margin-top: 4px;">${timeDisplay}</span>
         </div>
       </div>
 
@@ -202,26 +200,29 @@ export function renderBirthScreen(container) {
     });
 
     // Date picker
-    const dateInput = content.querySelector('#birth-date-input');
     const dateDisplayEl = content.querySelector('#birth-date-display');
-    dateInput.addEventListener('change', (e) => {
-      if (e.target.value) {
-        const parts = e.target.value.split('-');
-        selectedDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        if (dateDisplayEl) dateDisplayEl.textContent = formatDateToISO(selectedDate);
-      }
+    content.querySelector('#birth-date-card').addEventListener('click', () => {
+      showDatePickerModal({
+        currentDate: selectedDate || new Date(),
+        lang: currentLang,
+        onSelect: (newDate) => {
+          selectedDate = newDate;
+          if (dateDisplayEl) dateDisplayEl.textContent = formatDateToISO(selectedDate);
+        }
+      });
     });
 
     // Time picker
-    const timeInput = content.querySelector('#birth-time-input');
     const timeDisplayEl = content.querySelector('#birth-time-display');
-    timeInput.addEventListener('change', (e) => {
-      if (e.target.value) {
-        const parts = e.target.value.split(':');
-        selectedTime = new Date();
-        selectedTime.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0);
-        if (timeDisplayEl) timeDisplayEl.textContent = formatTimeToHHMM(selectedTime);
-      }
+    content.querySelector('#birth-time-card').addEventListener('click', () => {
+      showTimePickerModal({
+        currentTime: selectedTime || new Date(),
+        lang: currentLang,
+        onSelect: (newTime) => {
+          selectedTime = newTime;
+          if (timeDisplayEl) timeDisplayEl.textContent = formatTimeToHHMM(selectedTime);
+        }
+      });
     });
 
     // Submit

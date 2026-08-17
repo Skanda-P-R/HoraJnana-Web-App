@@ -2,7 +2,7 @@ import { router } from '../router.js';
 import { state } from '../state.js';
 import { repository, formatDecimalYears } from '../repository.js';
 import { t } from '../i18n.js';
-import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner } from './common.js';
+import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner, showDatePickerModal, showTimePickerModal } from './common.js';
 
 export function renderTransitScreen(container) {
   const currentLang = state.state.lang;
@@ -31,15 +31,15 @@ export function renderTransitScreen(container) {
   screen.appendChild(topBar);
 
   const selectorsContainer = document.createElement('div');
-  selectorsContainer.style.padding = '8px 16px 0 16px';
+  selectorsContainer.style.padding = '8px 16px';
   screen.appendChild(selectorsContainer);
 
   const tabsBar = document.createElement('div');
   tabsBar.className = 'tabs-bar';
   tabsBar.innerHTML = `
-    <button class="tab-item active" data-tab="0">${t('Info', currentLang)}</button>
-    <button class="tab-item" data-tab="1">${t('Kundali', currentLang)}</button>
-    <button class="tab-item" data-tab="2">${t('Dasha', currentLang)}</button>
+    <button class="tab-item ${activeTab === 0 ? 'active' : ''}" data-tab="0">${t('Info', currentLang)}</button>
+    <button class="tab-item ${activeTab === 1 ? 'active' : ''}" data-tab="1">${t('Kundali', currentLang)}</button>
+    <button class="tab-item ${activeTab === 2 ? 'active' : ''}" data-tab="2">${t('Dasha', currentLang)}</button>
   `;
   screen.appendChild(tabsBar);
 
@@ -68,24 +68,22 @@ export function renderTransitScreen(container) {
       <div style="display: flex; flex-direction: column; gap: 8px;">
         <!-- Row 1: Date & Time -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <div id="transit-date-card" class="card card-clickable" style="padding: 10px; position: relative; overflow: hidden;">
-            <div class="row" style="gap: 6px; color: var(--color-on-surface); pointer-events: none;">
+          <div id="transit-date-card" class="card card-clickable" style="padding: 10px; cursor: pointer;">
+            <div class="row" style="gap: 6px; color: var(--color-on-surface);">
               <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: var(--color-primary);">
                 <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/>
               </svg>
               <span class="label-small font-bold" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${dateDisplay}</span>
             </div>
-            <input type="date" id="transit-date-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${formatDateToISO(selectedDate)}">
           </div>
 
-          <div id="transit-time-card" class="card card-clickable" style="padding: 10px; position: relative; overflow: hidden;">
-            <div class="row" style="gap: 6px; color: var(--color-on-surface); pointer-events: none;">
+          <div id="transit-time-card" class="card card-clickable" style="padding: 10px; cursor: pointer;">
+            <div class="row" style="gap: 6px; color: var(--color-on-surface);">
               <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: var(--color-primary);">
                 <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/>
               </svg>
               <span class="label-small font-bold">${timeDisplay}</span>
             </div>
-            <input type="time" id="transit-time-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${timeDisplay}">
           </div>
         </div>
 
@@ -113,25 +111,29 @@ export function renderTransitScreen(container) {
     `;
 
     // Date picker binding
-    const dateInput = selectorsContainer.querySelector('#transit-date-input');
-    dateInput.addEventListener('change', (e) => {
-      if (e.target.value) {
-        const parts = e.target.value.split('-');
-        selectedDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        renderSelectors();
-        loadData();
-      }
+    selectorsContainer.querySelector('#transit-date-card').addEventListener('click', () => {
+      showDatePickerModal({
+        currentDate: selectedDate,
+        lang: currentLang,
+        onSelect: (newDate) => {
+          selectedDate = newDate;
+          renderSelectors();
+          loadData();
+        }
+      });
     });
 
     // Time picker binding
-    const timeInput = selectorsContainer.querySelector('#transit-time-input');
-    timeInput.addEventListener('change', (e) => {
-      if (e.target.value) {
-        const parts = e.target.value.split(':');
-        selectedTime.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10));
-        renderSelectors();
-        loadData();
-      }
+    selectorsContainer.querySelector('#transit-time-card').addEventListener('click', () => {
+      showTimePickerModal({
+        currentTime: selectedTime,
+        lang: currentLang,
+        onSelect: (newTime) => {
+          selectedTime = newTime;
+          renderSelectors();
+          loadData();
+        }
+      });
     });
 
     // Location selection modal
