@@ -122,21 +122,29 @@ export function renderDateSelector({ currentDate, onDateChange, lang = 'en' }) {
 
   const displayBtn = document.createElement('div');
   displayBtn.className = 'date-selector-display';
+  displayBtn.style.position = 'relative';
+  displayBtn.style.overflow = 'hidden';
   
   const dateFmt = currentDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
   displayBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;">
+    <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor; pointer-events: none;">
       <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/>
     </svg>
-    <span>${dateFmt}</span>
+    <span style="pointer-events: none;">${dateFmt}</span>
   `;
 
-  // Hidden native date input triggered on tap
+  // Transparent native date input overlay for iOS/Android/Desktop touch compatibility
   const dateInput = document.createElement('input');
   dateInput.type = 'date';
   dateInput.style.position = 'absolute';
+  dateInput.style.top = '0';
+  dateInput.style.left = '0';
+  dateInput.style.width = '100%';
+  dateInput.style.height = '100%';
   dateInput.style.opacity = '0';
-  dateInput.style.pointerEvents = 'none';
+  dateInput.style.cursor = 'pointer';
+  dateInput.style.zIndex = '5';
+  dateInput.style.webkitAppearance = 'none';
   dateInput.value = formatDateToISO(currentDate);
   dateInput.addEventListener('change', (e) => {
     if (e.target.value) {
@@ -147,13 +155,6 @@ export function renderDateSelector({ currentDate, onDateChange, lang = 'en' }) {
   });
 
   displayBtn.appendChild(dateInput);
-  displayBtn.addEventListener('click', () => {
-    if (dateInput.showPicker) {
-      dateInput.showPicker();
-    } else {
-      dateInput.click();
-    }
-  });
 
   const nextBtn = document.createElement('button');
   nextBtn.className = 'icon-btn';

@@ -99,16 +99,16 @@ export function renderBirthScreen(container) {
 
       <!-- Birth Date & Time Pickers Row -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <div id="birth-date-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative;">
-          <span class="label-small text-muted">${t('Birth Date', currentLang)}</span>
-          <span id="birth-date-display" class="body-medium font-bold" style="margin-top: 4px;">${dateDisplay}</span>
-          <input type="date" id="birth-date-input" style="position: absolute; opacity: 0; pointer-events: none;" value="${selectedDate ? formatDateToISO(selectedDate) : ''}">
+        <div id="birth-date-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative; overflow: hidden;">
+          <span class="label-small text-muted" style="pointer-events: none;">${t('Birth Date', currentLang)}</span>
+          <span id="birth-date-display" class="body-medium font-bold" style="margin-top: 4px; pointer-events: none;">${dateDisplay}</span>
+          <input type="date" id="birth-date-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${selectedDate ? formatDateToISO(selectedDate) : ''}">
         </div>
 
-        <div id="birth-time-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative;">
-          <span class="label-small text-muted">${t('Birth Time', currentLang)}</span>
-          <span id="birth-time-display" class="body-medium font-bold" style="margin-top: 4px;">${timeDisplay}</span>
-          <input type="time" id="birth-time-input" style="position: absolute; opacity: 0; pointer-events: none;" value="${selectedTime ? formatTimeToHHMM(selectedTime) : ''}">
+        <div id="birth-time-card" class="card card-clickable" style="padding: 12px; text-align: center; position: relative; overflow: hidden;">
+          <span class="label-small text-muted" style="pointer-events: none;">${t('Birth Time', currentLang)}</span>
+          <span id="birth-time-display" class="body-medium font-bold" style="margin-top: 4px; pointer-events: none;">${timeDisplay}</span>
+          <input type="time" id="birth-time-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5; -webkit-appearance: none;" value="${selectedTime ? formatTimeToHHMM(selectedTime) : ''}">
         </div>
       </div>
 
@@ -202,13 +202,8 @@ export function renderBirthScreen(container) {
     });
 
     // Date picker
-    const dateCard = content.querySelector('#birth-date-card');
     const dateInput = content.querySelector('#birth-date-input');
     const dateDisplayEl = content.querySelector('#birth-date-display');
-    dateCard.addEventListener('click', () => {
-      if (dateInput.showPicker) dateInput.showPicker();
-      else dateInput.click();
-    });
     dateInput.addEventListener('change', (e) => {
       if (e.target.value) {
         const parts = e.target.value.split('-');
@@ -218,13 +213,8 @@ export function renderBirthScreen(container) {
     });
 
     // Time picker
-    const timeCard = content.querySelector('#birth-time-card');
     const timeInput = content.querySelector('#birth-time-input');
     const timeDisplayEl = content.querySelector('#birth-time-display');
-    timeCard.addEventListener('click', () => {
-      if (timeInput.showPicker) timeInput.showPicker();
-      else timeInput.click();
-    });
     timeInput.addEventListener('change', (e) => {
       if (e.target.value) {
         const parts = e.target.value.split(':');
