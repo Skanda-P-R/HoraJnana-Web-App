@@ -1,8 +1,27 @@
 import { router } from '../router.js';
 import { state } from '../state.js';
+import { api } from '../api.js';
 import { repository, formatDecimalYears } from '../repository.js';
 import { t } from '../i18n.js';
 import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner, showDatePickerModal, showTimePickerModal } from './common.js';
+
+function formatDegrees(deg) {
+  if (deg === undefined || deg === null) return '--';
+  const d = Math.floor(deg);
+  const m = Math.floor((deg - d) * 60);
+  const s = Math.round(((deg - d) * 60 - m) * 60);
+  return `${d}° ${m}' ${s}"`;
+}
+
+function formatToDDMMYYYY(isoStr) {
+  if (!isoStr) return '--';
+  const raw = isoStr.split('T')[0];
+  const parts = raw.split('-');
+  if (parts.length === 3) {
+    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  }
+  return raw;
+}
 
 export function renderTransitScreen(container) {
   const currentLang = state.state.lang;
@@ -12,7 +31,7 @@ export function renderTransitScreen(container) {
   let localLat = state.state.lat;
   let localLon = state.state.lon;
   let localChartStyle = state.state.chartStyle;
-  let activeTab = 0; // 0: Info, 1: Kundali, 2: Dasha
+  let activeTab = 0; // 0: Info, 1: Kundali, 2: Dasha, 3: Karakas
 
   // Dasha drill-down state
   let selectedL1 = null;
@@ -40,6 +59,7 @@ export function renderTransitScreen(container) {
     <button class="tab-item ${activeTab === 0 ? 'active' : ''}" data-tab="0">${t('Info', currentLang)}</button>
     <button class="tab-item ${activeTab === 1 ? 'active' : ''}" data-tab="1">${t('Kundali', currentLang)}</button>
     <button class="tab-item ${activeTab === 2 ? 'active' : ''}" data-tab="2">${t('Dasha', currentLang)}</button>
+    <button class="tab-item ${activeTab === 3 ? 'active' : ''}" data-tab="3">${t('Karakas', currentLang)}</button>
   `;
   screen.appendChild(tabsBar);
 
@@ -141,84 +161,115 @@ export function renderTransitScreen(container) {
       showLocationSelectorModal();
     });
 
-    // Style modal
+    // Style modal: Optimally only reloads SVG!
     selectorsContainer.querySelector('#transit-style-card').addEventListener('click', () => {
       showChartStyleModal({
         currentStyle: localChartStyle,
         lang: currentLang,
-        onSelect: (newStyle) => {
+        onSelect: async (newStyle) => {
           localChartStyle = newStyle;
           renderSelectors();
-          loadData();
+          await reloadOnlySvg();
         }
       });
     });
   }
 
+  async function reloadOnlySvg() {
+    if (!loadedData) return;
+    try {
+      const dateStr = formatDateToISO(selectedDate);
+      const timeStr = formatTimeToHHMM(selectedTime);
+      const svg = await repository.fetchTransitChart(
+        localLat,
+        localLon,
+        localLocationName,
+        dateStr,
+        timeStr,
+        currentLang,
+        localChartStyle
+      );
+      loadedData.svg = svg;
+      if (activeTab === 1) {
+        renderActiveTab();
+      }
+    } catch (err) {
+      console.warn('Failed to update chart SVG:', err);
+    }
+  }
+
   async function showLocationSelectorModal() {
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
+
     const card = document.createElement('div');
     card.className = 'modal-card';
-    card.style.maxHeight = '80vh';
+    card.style.maxHeight = '70vh';
+    card.style.display = 'flex';
+    card.style.flexDirection = 'column';
 
     card.innerHTML = `
-      <h3 class="title-large">${t('Select Location', currentLang)}</h3>
-      <div class="search-bar" style="margin: 8px 0;">
-        <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: var(--color-on-surface-variant);">
-          <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-        </svg>
-        <input type="text" id="loc-search-input" placeholder="${t('Search', currentLang)}">
+      <h3 class="title-medium font-bold" style="margin-bottom: 12px;">${t('Select Location', currentLang)}</h3>
+      <div id="modal-loc-list" style="overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 8px;">
+        <div class="row" style="justify-content: center; padding: 16px;">
+          <div class="spinner"></div>
+        </div>
       </div>
-      <div id="modal-loc-list" style="overflow-y: auto; max-height: 50vh; display: flex; flex-direction: column;">
-        <div class="spinner-container"><div class="spinner"></div></div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-text cancel-btn">${t('Cancel', currentLang)}</button>
+      <div class="spacer-sm"></div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="modal-loc-close" class="btn btn-secondary">${t('Cancel', currentLang)}</button>
       </div>
     `;
 
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 
-    const close = () => overlay.remove();
-    card.querySelector('.cancel-btn').addEventListener('click', close);
-
-    const listEl = card.querySelector('#modal-loc-list');
-    const searchInput = card.querySelector('#loc-search-input');
+    card.querySelector('#modal-loc-close').addEventListener('click', () => {
+      document.body.removeChild(overlay);
+    });
 
     try {
       const locations = await repository.fetchLocations();
-      renderLocationItems(locations);
+      const listContainer = card.querySelector('#modal-loc-list');
+      listContainer.innerHTML = `
+        <!-- Current GPS Option -->
+        <div class="card card-clickable loc-select-item" data-mode="gps" style="padding: 10px;">
+          <span class="body-medium font-bold">${t('Current Location', currentLang)} (GPS)</span>
+        </div>
+      `;
 
-      searchInput.addEventListener('input', (e) => {
-        const q = e.target.value.toLowerCase();
-        const filtered = locations.filter(l => l.name.toLowerCase().includes(q));
-        renderLocationItems(filtered);
-      });
-    } catch (err) {
-      listEl.innerHTML = `<p class="body-small text-error text-center" style="padding: 16px;">Failed to load locations</p>`;
-    }
-
-    function renderLocationItems(locs) {
-      listEl.innerHTML = '';
-      locs.forEach(loc => {
+      locations.forEach(loc => {
         const item = document.createElement('div');
-        item.className = 'location-list-item';
-        item.innerHTML = `
-          <span class="location-item-title">${loc.name}</span>
-          <span class="location-item-subtitle">${loc.latitude}, ${loc.longitude}</span>
-        `;
-        item.addEventListener('click', () => {
-          localLocationName = loc.name;
-          localLat = loc.latitude;
-          localLon = loc.longitude;
-          close();
+        item.className = 'card card-clickable loc-select-item';
+        item.setAttribute('data-mode', 'manual');
+        item.setAttribute('data-name', loc.name);
+        item.setAttribute('data-lat', loc.latitude);
+        item.setAttribute('data-lon', loc.longitude);
+        item.style.padding = '10px';
+        item.innerHTML = `<span class="body-medium font-bold">${loc.name}</span>`;
+        listContainer.appendChild(item);
+      });
+
+      listContainer.querySelectorAll('.loc-select-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const mode = el.getAttribute('data-mode');
+          if (mode === 'gps') {
+            localLocationName = null;
+            localLat = state.state.lat;
+            localLon = state.state.lon;
+          } else {
+            localLocationName = el.getAttribute('data-name');
+            localLat = parseFloat(el.getAttribute('data-lat'));
+            localLon = parseFloat(el.getAttribute('data-lon'));
+          }
+          document.body.removeChild(overlay);
           renderSelectors();
           loadData();
         });
-        listEl.appendChild(item);
       });
+    } catch (err) {
+      const listContainer = card.querySelector('#modal-loc-list');
+      listContainer.innerHTML = `<p class="text-error">${err.message || 'Failed to load locations'}</p>`;
     }
   }
 
@@ -237,7 +288,7 @@ export function renderTransitScreen(container) {
         dateStr,
         timeStr,
         currentLang,
-        state.state.dashaLevel,
+        3, // Always pass depth = 3
         localChartStyle
       );
 
@@ -261,56 +312,157 @@ export function renderTransitScreen(container) {
     tabContentContainer.innerHTML = '';
 
     if (activeTab === 0) {
-      // Info Tab
-      const dasha = loadedData.dasha;
+      // Info Tab (Matching Android InfoTab)
+      const dasha = loadedData.dasha || {};
+      const kundali = loadedData.kundali || {};
+      const yogi = kundali.yogi_avayogi;
+      const atmakaraka = kundali.atmakaraka;
+      const darakaraka = kundali.darakaraka;
+      const panchanga = kundali.panchanga;
+
+      const moon = dasha.moon || {};
+      const padaStr = moon.nakshatra_pada ? `, ${moon.nakshatra_pada}` : '';
+      const nakshatraPadaDisplay = `${moon.nakshatra || '--'}${padaStr}`;
+
       tabContentContainer.innerHTML = `
-        <div class="responsive-3col">
+        <div class="col" style="gap: 16px;">
           <!-- Moon Information Card -->
           <div class="card section-card">
-            <div class="section-header-title">${t('Moon Information', currentLang)}</div>
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Moon Information', currentLang)}</div>
             <div class="detail-row">
-              <span class="body-medium">${t('Rashi:', currentLang)}</span>
-              <span class="detail-row-val">${dasha.moon?.rasi || '--'}</span>
+              <span class="body-medium">${t('Rashi', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(moon.rasi || '--')}</span>
             </div>
             <div class="detail-row">
-              <span class="body-medium">${t('Nakshatra:', currentLang)}</span>
-              <span class="detail-row-val">${dasha.moon?.nakshatra || '--'}</span>
+              <span class="body-medium">${t('Nakshatra, Pada', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(nakshatraPadaDisplay)}</span>
             </div>
+            ${kundali.lagna ? `
+              <div class="detail-row">
+                <span class="body-medium">${t('Lagna', currentLang)}:</span>
+                <span class="detail-row-val">${formatDegrees(kundali.lagna.degree_in_rasi)}</span>
+              </div>
+            ` : ''}
           </div>
 
           <!-- Balance of Dasha Card -->
           <div class="card section-card">
-            <div class="section-header-title">${t('Balance of Dasha', currentLang)}</div>
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Balance of Dasha', currentLang)}</div>
             <div class="detail-row">
-              <span class="body-medium">${t('Lord:', currentLang)}</span>
-              <span class="detail-row-val">${dasha.dasha_balance?.lord || '--'}</span>
+              <span class="body-medium">${t('Lord', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(dasha.dasha_balance?.lord || '--')}</span>
             </div>
             <div class="detail-row">
-              <span class="body-medium">${t('Remaining:', currentLang)}</span>
+              <span class="body-medium">${t('Remaining', currentLang)}:</span>
               <span class="detail-row-val">${formatDecimalYears(dasha.dasha_balance?.remaining_years)}</span>
             </div>
           </div>
 
           <!-- Active Dasha Card -->
           <div class="card section-card">
-            <div class="section-header-title">${t('Active Dasha', currentLang)}</div>
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Active Dasha', currentLang)}</div>
             <div class="detail-row">
-              <span class="body-medium">${t('Mahadasha', currentLang)}</span>
-              <span class="detail-row-val">${dasha.active_dasha?.mahadasha || '--'}</span>
+              <span class="body-medium">${t('Mahadasha', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(dasha.active_dasha?.mahadasha || '--')}</span>
             </div>
             ${dasha.active_dasha?.antardasha ? `
               <div class="detail-row">
-                <span class="body-medium">${t('Antardasha', currentLang)}</span>
-                <span class="detail-row-val">${dasha.active_dasha.antardasha}</span>
+                <span class="body-medium">${t('Antardasha', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(dasha.active_dasha.antardasha)}</span>
               </div>
             ` : ''}
             ${dasha.active_dasha?.pratyantardasha ? `
               <div class="detail-row">
-                <span class="body-medium">${t('Pratyantardasha', currentLang)}</span>
-                <span class="detail-row-val">${dasha.active_dasha.pratyantardasha}</span>
+                <span class="body-medium">${t('Pratyantardasha', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(dasha.active_dasha.pratyantardasha)}</span>
               </div>
             ` : ''}
           </div>
+
+          <!-- Yogi and Avayogi Card -->
+          ${yogi ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Yogi and Aviyogi', currentLang)}</div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Yogi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(yogi.yogi_planet || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Avayogi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(yogi.avayogi_planet || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Duplicate Yogi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(yogi.duplicate_yogi || '--')}</span>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Chara Karakas Summary Card -->
+          ${(atmakaraka || darakaraka) ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Chara Karakas', currentLang)}</div>
+              ${atmakaraka ? `
+                <div class="detail-row">
+                  <span class="body-medium">${t('Atmakaraka', currentLang)}:</span>
+                  <span class="detail-row-val">${escapeHtml(atmakaraka.planet || '--')}</span>
+                </div>
+              ` : ''}
+              ${darakaraka ? `
+                <div class="detail-row">
+                  <span class="body-medium">${t('Darakaraka', currentLang)}:</span>
+                  <span class="detail-row-val">${escapeHtml(darakaraka.planet || '--')}</span>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Panchanga Details Card (At the last in Info tab) -->
+          ${panchanga ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Panchanga', currentLang)}</div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Samvatsara', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.samvatsara || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Ayana', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.ayana || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Rutu', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.rutu || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Masa', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.masa || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Paksha', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.paksha || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Vara', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.vara || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Tithi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.tithi || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Nakshatra', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.nakshatra || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Yoga', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.yoga || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Karana', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.karana || '--')}</span>
+              </div>
+            </div>
+          ` : ''}
         </div>
       `;
     } else if (activeTab === 1) {
@@ -325,9 +477,12 @@ export function renderTransitScreen(container) {
         previewDiv.innerHTML = `<p class="body-medium text-muted">No SVG chart available</p>`;
       }
       tabContentContainer.appendChild(previewDiv);
+    } else if (activeTab === 2) {
+      // Dasha Tab (Hierarchical Drill-Down matching Android DashaPeriodItem)
+      renderDashaTimeline(loadedData.dasha || {});
     } else {
-      // Dasha Tab (Hierarchical Drill-Down)
-      renderDashaTimeline(loadedData.dasha);
+      // Karakas Tab (Tab 3)
+      renderKarakasTab(loadedData.kundali || {});
     }
   }
 
@@ -341,10 +496,10 @@ export function renderTransitScreen(container) {
     // Breadcrumb bar if drilled into L1 or L2
     if (selectedL1) {
       const breadcrumbs = document.createElement('div');
-      breadcrumbs.className = 'dasha-breadcrumbs';
+      breadcrumbs.className = 'dasha-breadcrumbs card-primary-container';
       breadcrumbs.innerHTML = `
-        <span class="dasha-crumb-clickable l1-crumb">L1: ${selectedL1.lord}</span>
-        ${selectedL2 ? `<span>&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${selectedL2.lord}</span>` : ''}
+        <span class="dasha-crumb-clickable l1-crumb">L1: ${escapeHtml(selectedL1.lord)}</span>
+        ${selectedL2 ? `<span class="dasha-crumb-separator">&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${escapeHtml(selectedL2.lord)}</span>` : ''}
       `;
       breadcrumbs.querySelector('.l1-crumb').addEventListener('click', () => {
         selectedL1 = null;
@@ -364,14 +519,24 @@ export function renderTransitScreen(container) {
     const canClick = selectedL2 === null;
 
     currentList.forEach(period => {
-      const rawStart = (period.start || '').split('T')[0];
-      const rawEnd = (period.end || '').split('T')[0];
+      const startFormatted = formatToDDMMYYYY(period.start);
+      const endFormatted = formatToDDMMYYYY(period.end);
 
       const itemCard = document.createElement('div');
-      itemCard.className = 'dasha-period-card';
+      itemCard.className = `card card-surface-variant dasha-period-card ${canClick && period.sub_periods && period.sub_periods.length > 0 ? 'card-clickable' : ''}`;
+
       itemCard.innerHTML = `
-        <span class="body-large font-bold">${period.lord}</span>
-        <span class="body-medium text-muted">${rawStart} to ${rawEnd}</span>
+        <div class="dasha-period-info">
+          <div class="dasha-period-title">${escapeHtml(period.lord)}</div>
+          <div class="dasha-period-dates">${startFormatted} to ${endFormatted}</div>
+        </div>
+        ${canClick && period.sub_periods && period.sub_periods.length > 0 ? `
+          <div class="dasha-period-arrow">
+            <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: currentColor;">
+              <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
+            </svg>
+          </div>
+        ` : ''}
       `;
 
       if (canClick && period.sub_periods && period.sub_periods.length > 0) {
@@ -392,6 +557,64 @@ export function renderTransitScreen(container) {
     tabContentContainer.appendChild(wrapper);
   }
 
+  function renderKarakasTab(kundaliData) {
+    const karakas = kundaliData.chara_karakas || [];
+
+    if (!karakas || karakas.length === 0) {
+      tabContentContainer.innerHTML = `
+        <div class="card text-center" style="padding: 24px;">
+          <p class="body-medium text-muted">No Karakas data available</p>
+        </div>
+      `;
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'flex';
+    wrapper.style.flexDirection = 'column';
+    wrapper.style.gap = '8px';
+
+    karakas.forEach(karaka => {
+      const card = document.createElement('div');
+      card.className = 'card section-card';
+      card.style.padding = '14px 16px';
+      card.innerHTML = `
+        <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">
+          ${t(karaka.karaka, currentLang)}
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Planet', currentLang) || 'Planet'}:</span>
+          <span class="detail-row-val">${escapeHtml(karaka.planet)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Degree', currentLang)}:</span>
+          <span class="detail-row-val">${formatDegrees(karaka.degree_in_rasi)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Rashi', currentLang)}:</span>
+          <span class="detail-row-val">${escapeHtml(karaka.rasi)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Nakshatra, Pada', currentLang)}:</span>
+          <span class="detail-row-val">${escapeHtml(karaka.nakshatra)}, ${karaka.pada}</span>
+        </div>
+        ${karaka.signification ? `
+          <div style="margin-top: 6px; font-style: italic; font-weight: bold; color: var(--color-primary); font-size: 0.875rem;">
+            ${escapeHtml(karaka.signification)}
+          </div>
+        ` : ''}
+      `;
+      wrapper.appendChild(card);
+    });
+
+    tabContentContainer.appendChild(wrapper);
+  }
+
   renderSelectors();
   loadData();
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

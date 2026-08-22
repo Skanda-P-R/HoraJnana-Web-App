@@ -26,37 +26,37 @@ export function renderPrivacyScreen(container) {
 
     <!-- Location Data -->
     <div class="col" style="gap: 4px;">
-      <h4 class="title-medium font-bold">${currentLang === 'kn' ? 'ಸ್ಥಳ ಡೇಟಾ' : 'Location Data'}</h4>
-      <p class="body-medium text-muted">
+      <h4 class="title-medium font-bold text-primary">${currentLang === 'kn' ? 'ಸ್ಥಳ ಡೇಟಾ' : 'Location Data'}</h4>
+      <p class="body-medium text-muted" style="line-height: 1.5;">
         ${currentLang === 'kn'
-          ? 'ಪಂಚಾಂಗ ಮತ್ತು ಹೋರಾ ಲೆಕ್ಕಾಚಾರಗಳಿಗಾಗಿ ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಬಳಸಲಾಗುತ್ತದೆ. ಈ ಡೇಟಾವನ್ನು ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ಮಾತ್ರ ಸಂಸ್ಕರಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ನಮ್ಮ ಸರ್ವರ್‌ಗಳಿಗೆ ಎಂದಿಗೂ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ.'
-          : 'We use your location for accurate Panchanga and Hora calculations. This data is processed locally on your device and is NEVER sent to our servers.'}
+          ? 'ಪಂಚಾಂಗ, ಹೋರಾ, ಮತ್ತು ಗ್ರಹಗಳ ಸ್ಥಿತಿ ಲೆಕ್ಕಾಚಾರಗಳಿಗಾಗಿ ಮಾತ್ರ ನಿಮ್ಮ ಸ್ಥಳವನ್ನು (ಅಕ್ಷಾಂಶ ಮತ್ತು ರೇಖಾಂಶ) ಬಳಸಲಾಗುತ್ತದೆ. ಯಾವುದೇ ಸ್ಥಳ ಡೇಟಾವನ್ನು ಶಾಶ್ವತವಾಗಿ ಸಂಗ್ರಹಿಸಲಾಗುವುದಿಲ್ಲ.'
+          : 'We use your location (latitude and longitude) exclusively for calculating accurate Panchanga, Hora, and astrological coordinates. Location data is never shared or permanently stored.'}
       </p>
     </div>
 
-    <!-- Authentication -->
+    <!-- Device UUID -->
     <div class="col" style="gap: 4px;">
-      <h4 class="title-medium font-bold">${currentLang === 'kn' ? 'ಲಾಗಿನ್ ಡೇಟಾ' : 'Authentication'}</h4>
-      <p class="body-medium text-muted">
+      <h4 class="title-medium font-bold text-primary">${currentLang === 'kn' ? 'ಸಾಧನದ ಗುರುತಿಸುವಿಕೆ (UUID)' : 'Device Identifier (UUID)'}</h4>
+      <p class="body-medium text-muted" style="line-height: 1.5;">
         ${currentLang === 'kn'
-          ? 'ನಿಮ್ಮ ಸಾಧನದ ಅನನ್ಯ ಗುರುತಿಸುವಿಕೆಯನ್ನು ಬಳಸಿಕೊಂಡು ನಾವು ಸುರಕ್ಷಿತ ಪ್ರವೇಶವನ್ನು ಒದಗಿಸುತ್ತೇವೆ. ಯಾವುದೇ ವೈಯಕ್ತಿಕ ಮಾಹಿತಿಯನ್ನು ಸಂಗ್ರಹಿಸಲಾಗುವುದಿಲ್ಲ.'
-          : 'We use a unique device identifier for secure authentication. No personal information such as name or email is collected or stored.'}
+          ? 'ನಿಮ್ಮ ಅಧಿವೇಶನ ಮತ್ತು ಸುರಕ್ಷಿತ ಪ್ರವೇಶವನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ನಿಮ್ಮ ಸಾಧನದ ಅನಾಮಧೇಯ ಅನನ್ಯ ಗುರುತಿಸುವಿಕೆಯನ್ನು (UUID) ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ. ಯಾವುದೇ ವೈಯಕ್ತಿಕ ಖಾತೆ ಅಥವಾ ಇಮೇಲ್ ಅಗತ್ಯವಿಲ್ಲ.'
+          : 'An anonymous device UUID is generated to provide a secure session for API requests. No personally identifiable information such as email, phone number, or account details is requested or stored.'}
       </p>
     </div>
 
-    <!-- Data Security -->
+    <!-- Local Storage -->
     <div class="col" style="gap: 4px;">
-      <h4 class="title-medium font-bold">${currentLang === 'kn' ? 'ಡೇಟಾ ಸುರಕ್ಷತೆ' : 'Data Security'}</h4>
-      <p class="body-medium text-muted">
+      <h4 class="title-medium font-bold text-primary">${currentLang === 'kn' ? 'ಸ್ಥಳೀಯ ಸಂಗ್ರಹಣೆ (Local Storage)' : 'Local Storage'}</h4>
+      <p class="body-medium text-muted" style="line-height: 1.5;">
         ${currentLang === 'kn'
-          ? 'ಉಳಿಸಿದ ಕುಂಡಲಿ ಡೇಟಾವನ್ನು ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡಲಾಗುತ್ತದೆ.'
-          : 'Saved Kundali data is encrypted locally on your device with industry-standard AES-GCM encryption.'}
+          ? 'ನಿಮ್ಮ ಉಳಿಸಿದ ಕುಂಡಲಿ ಪ್ರೊಫೈಲ್‌ಗಳು (ಹೆಸರು, ದಿನಾಂಕ, ಸಮಯ, ಸ್ಥಳ) ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನ localStorage ನಲ್ಲಿ ಮಾತ್ರ ಸಂಗ್ರಹವಾಗುತ್ತವೆ.'
+          : 'Your saved Kundali profiles (Name, DOB, TOB, POB) reside exclusively in your browser\'s local storage for your convenience.'}
       </p>
     </div>
 
     <div class="spacer-md"></div>
 
-    <span class="label-small text-muted">Last Updated: July 31, 2026</span>
+    <span class="label-small text-muted">Last Updated: August 22, 2026</span>
   `;
 
   screen.appendChild(content);

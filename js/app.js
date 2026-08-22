@@ -12,6 +12,7 @@ import { renderLocationsScreen } from './ui/locations.js';
 import { renderSettingsScreen } from './ui/settings.js';
 import { renderLicensesScreen } from './ui/licenses.js';
 import { renderPrivacyScreen } from './ui/privacy.js';
+import { renderMatchMakingScreen } from './ui/matchmaking.js';
 
 // Register all screen routes
 router.register('login', renderLoginScreen);
@@ -23,6 +24,7 @@ router.register('solar_celestial', renderSolarScreen);
 router.register('muhurta', renderMuhurtaScreen);
 router.register('transit_kundali', renderTransitScreen);
 router.register('birth_kundali', renderBirthScreen);
+router.register('match_making', renderMatchMakingScreen);
 router.register('locations', renderLocationsScreen);
 router.register('settings', renderSettingsScreen);
 router.register('licenses', renderLicensesScreen);

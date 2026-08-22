@@ -262,12 +262,13 @@ export const repository = {
       chart_style: chartStyle
     };
 
-    const [dasha, svg] = await Promise.all([
-      api.getDasha(params),
-      api.getKundaliSvg(params).catch(() => '')
+    const [dasha, svg, kundali] = await Promise.all([
+      api.getDasha(params).catch(() => null),
+      api.getKundaliSvg(params).catch(() => ''),
+      api.getKundali(params).catch(() => null)
     ]);
 
-    return { dasha, svg };
+    return { dasha, svg, kundali };
   },
 
   async fetchBirthData(lat, lon, locationName, date, time, name, lang = 'en', depth = 3, chartStyle = 'south') {
@@ -284,12 +285,63 @@ export const repository = {
       chart_style: chartStyle
     };
 
-    const [dasha, svg] = await Promise.all([
-      api.getBirthDasha(params),
-      api.getBirthKundaliSvg(params).catch(() => '')
+    const [dasha, svg, kundali] = await Promise.all([
+      api.getBirthDasha(params).catch(() => null),
+      api.getBirthKundaliSvg(params).catch(() => ''),
+      api.getBirthKundali(params).catch(() => null)
     ]);
 
-    return { dasha, svg };
+    return { dasha, svg, kundali };
+  },
+
+  async fetchTransitChart(lat, lon, locationName, date, time, lang = 'en', chartStyle = 'south') {
+    const apiLang = lang === 'kn' ? 'kan' : 'en';
+    const params = {
+      lat: locationName ? null : formatCoord(lat || 12.9716),
+      lon: locationName ? null : formatCoord(lon || 77.5946),
+      location: locationName || null,
+      date,
+      time,
+      lang: apiLang,
+      chart_style: chartStyle
+    };
+    return await api.getKundaliSvg(params);
+  },
+
+  async fetchBirthChart(lat, lon, locationName, date, time, name = '', lang = 'en', chartStyle = 'south') {
+    const apiLang = lang === 'kn' ? 'kan' : 'en';
+    const params = {
+      lat: locationName ? null : formatCoord(lat || 12.9716),
+      lon: locationName ? null : formatCoord(lon || 77.5946),
+      location: locationName || null,
+      date,
+      time,
+      name: name || null,
+      lang: apiLang,
+      chart_style: chartStyle
+    };
+    return await api.getBirthKundaliSvg(params);
+  },
+
+  async fetchMatchMaking(groom, bride, lang = 'en') {
+    const apiLang = lang === 'kn' ? 'kan' : 'en';
+    const requestBody = {
+      groom: {
+        name: groom.name,
+        dob: groom.dob,
+        tob: groom.tob.length === 5 ? `${groom.tob}:00` : groom.tob,
+        pob: groom.pob
+      },
+      bride: {
+        name: bride.name,
+        dob: bride.dob,
+        tob: bride.tob.length === 5 ? `${bride.tob}:00` : bride.tob,
+        pob: bride.pob
+      },
+      lang: apiLang
+    };
+
+    return await api.matchMaking(requestBody);
   },
 
   async fetchLocations() {

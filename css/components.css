@@ -19,6 +19,17 @@
   box-shadow: var(--elevation-1);
 }
 
+.top-app-bar-app-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  margin-left: 8px;
+  margin-right: 4px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
 .top-app-bar-title {
   font-size: 1.25rem;
   font-weight: 600;
@@ -93,6 +104,142 @@
 .card-clickable:active {
   transform: scale(0.985);
   opacity: 0.92;
+}
+
+/* Dasha Period Card (Horizontal Row, Left-aligned text, Right-aligned arrow) */
+.dasha-period-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  text-align: left !important;
+  padding: 14px 16px !important;
+  border-radius: var(--radius-md) !important;
+}
+
+.dasha-period-info {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  text-align: left !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.dasha-period-title {
+  font-size: 1rem !important;
+  font-weight: 700 !important;
+  color: var(--color-primary) !important;
+  text-align: left !important;
+  width: 100% !important;
+}
+
+.dasha-period-dates {
+  font-size: 0.875rem !important;
+  color: var(--color-on-surface-variant) !important;
+  opacity: 0.85 !important;
+  margin-top: 2px !important;
+  text-align: left !important;
+  width: 100% !important;
+}
+
+.dasha-period-arrow {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--color-primary) !important;
+  margin-left: auto !important;
+  flex-shrink: 0 !important;
+}
+
+/* Dasha Breadcrumbs Bar (Single Horizontal Line, Left-aligned) */
+.dasha-breadcrumbs {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  padding: 10px 14px !important;
+  border-radius: var(--radius-md) !important;
+  text-align: left !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow-x: auto !important;
+  white-space: nowrap !important;
+}
+
+.dasha-crumb-clickable {
+  font-weight: 700 !important;
+  color: var(--color-primary) !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+.dasha-crumb-separator {
+  color: var(--color-on-primary-container) !important;
+  font-weight: bold !important;
+  user-select: none !important;
+  opacity: 0.7 !important;
+}
+
+/* Vault Saved Kundali Card (Horizontal Row, Left-aligned text, Right-aligned actions) */
+.vault-item-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  text-align: left !important;
+  padding: 12px 14px !important;
+  border-radius: 8px !important;
+}
+
+.vault-item-info {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  text-align: left !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.vault-item-title {
+  font-size: 0.9375rem !important;
+  font-weight: 700 !important;
+  color: var(--color-primary) !important;
+  text-align: left !important;
+  width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.vault-item-subtitle {
+  font-size: 0.75rem !important;
+  color: var(--color-on-surface-variant) !important;
+  opacity: 0.85 !important;
+  margin-top: 2px !important;
+  text-align: left !important;
+  width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.vault-item-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin-left: 8px !important;
+  flex-shrink: 0 !important;
 }
 
 /* Buttons */
@@ -499,60 +646,146 @@
   border: 1.5px solid var(--color-primary);
 }
 
-/* Custom Material 3 Time Picker */
-.timepicker-container {
+/* Custom Material 3 Time Picker with Clock Dial */
+.timepicker-m3-header {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 16px 0;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.timepicker-col {
+.timepicker-m3-inputs {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
-.timepicker-digit {
+.timepicker-m3-box {
   width: 76px;
-  height: 68px;
+  height: 64px;
   background-color: var(--color-surface-variant);
-  color: var(--color-on-surface);
+  color: var(--color-on-surface-variant);
   border-radius: var(--radius-md);
-  font-size: 2rem;
+  font-size: 2.25rem;
   font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid transparent;
-  user-select: none;
-}
-
-.timepicker-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--color-outline);
-  background-color: var(--color-surface);
-  color: var(--color-on-surface);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  border: 2px solid transparent;
+  user-select: none;
+  transition: all 0.15s ease;
 }
 
-.timepicker-btn:hover {
-  background-color: var(--color-surface-variant);
+.timepicker-m3-box.active {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  border-color: var(--color-primary);
 }
 
-.timepicker-colon {
+.timepicker-m3-colon {
   font-size: 2.25rem;
   font-weight: 700;
   color: var(--color-primary);
-  margin-top: -8px;
+  margin: 0 2px;
+}
+
+.timepicker-m3-ampm {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  height: 64px;
+  width: 48px;
+}
+
+.timepicker-m3-period-btn {
+  flex: 1;
+  border: none;
+  background-color: var(--color-surface);
+  color: var(--color-on-surface-variant);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.timepicker-m3-period-btn.active {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.timepicker-m3-period-btn:first-child {
+  border-bottom: 1px solid var(--color-outline);
+}
+
+.timepicker-m3-clock-dial {
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background-color: var(--color-surface-variant);
+  position: relative;
+  margin: 0 auto 16px auto;
+  user-select: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.timepicker-m3-center-pin {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+}
+
+.timepicker-m3-hand {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 2px;
+  background-color: var(--color-primary);
+  transform-origin: left center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.timepicker-m3-hand-end {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  position: absolute;
+  right: -17px;
+  top: -16px;
+}
+
+.timepicker-m3-num {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: color 0.15s;
+  z-index: 2;
+}
+
+.timepicker-m3-num.selected {
+  color: #ffffff;
+  font-weight: 700;
 }
 
 .radio-custom {
@@ -603,3 +836,91 @@
   color: var(--color-on-primary-container);
   font-weight: 600;
 }
+
+/* Tutorial Spotlight Overlay */
+.tutorial-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 10000;
+  pointer-events: auto;
+}
+
+.tutorial-svg-mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tutorial-tooltip-card {
+  position: absolute;
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  max-width: 480px;
+  margin: 0 auto;
+  z-index: 10001;
+  transition: top 0.25s ease, bottom 0.25s ease;
+}
+
+/* Vault Items */
+.vault-item {
+  background-color: var(--color-surface-variant);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.vault-item:hover {
+  background-color: rgba(var(--color-primary-rgb, 46, 125, 50), 0.08);
+}
+
+.vault-item:active {
+  transform: scale(0.99);
+}
+
+/* Match Making & Kootas */
+.koota-card {
+  border-radius: var(--radius-md);
+  padding: 12px;
+  background-color: var(--color-surface-variant);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  margin-bottom: 8px;
+}
+
+.badge-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-favorable {
+  background-color: rgba(46, 125, 50, 0.15);
+  color: #2e7d32;
+}
+
+.badge-unfavorable {
+  background-color: rgba(186, 26, 26, 0.15);
+  color: #ba1a1a;
+}
+
+.badge-dosha {
+  background-color: rgba(186, 26, 26, 0.12);
+  color: #ba1a1a;
+  border: 1px solid rgba(186, 26, 26, 0.3);
+}
+
+.badge-parihara {
+  background-color: rgba(2, 136, 209, 0.12);
+  color: #0288d1;
+  border: 1px solid rgba(2, 136, 209, 0.3);
+}
+

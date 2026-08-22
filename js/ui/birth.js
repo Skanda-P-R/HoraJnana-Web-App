@@ -1,18 +1,41 @@
 import { router } from '../router.js';
 import { state } from '../state.js';
+import { api } from '../api.js';
 import { repository, formatDecimalYears } from '../repository.js';
-import { encryptKundaliData, decryptKundaliData } from '../crypto.js';
 import { t } from '../i18n.js';
 import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner, showSnackbar, showDatePickerModal, showTimePickerModal } from './common.js';
+import { showSavedKundalisModal } from './components/vault.js';
 
 // In-memory locations cache so /locations is only called ONCE
 let cachedLocations = null;
 
 async function getLocationsList() {
   if (!cachedLocations) {
-    cachedLocations = await repository.fetchLocations();
+    try {
+      cachedLocations = await repository.fetchLocations();
+    } catch (e) {
+      cachedLocations = [];
+    }
   }
   return cachedLocations;
+}
+
+function formatDegrees(deg) {
+  if (deg === undefined || deg === null) return '--';
+  const d = Math.floor(deg);
+  const m = Math.floor((deg - d) * 60);
+  const s = Math.round(((deg - d) * 60 - m) * 60);
+  return `${d}° ${m}' ${s}"`;
+}
+
+function formatToDDMMYYYY(isoStr) {
+  if (!isoStr) return '--';
+  const raw = isoStr.split('T')[0];
+  const parts = raw.split('-');
+  if (parts.length === 3) {
+    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  }
+  return raw;
 }
 
 export function renderBirthScreen(container) {
@@ -25,7 +48,7 @@ export function renderBirthScreen(container) {
   let selectedLocName = state.state.locationMode === 'manual' ? state.state.locationName : '';
   let localChartStyle = state.state.chartStyle;
   let showChart = false;
-  let activeTab = 0; // 0: Info, 1: Kundali, 2: Dasha
+  let activeTab = 0; // 0: Info, 1: Kundali, 2: Dasha, 3: Karakas
 
   // Dasha drill-down state
   let selectedL1 = null;
@@ -60,19 +83,11 @@ export function renderBirthScreen(container) {
               <path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/>
             </svg>
           `,
-          onClick: () => fileInput.click()
+          onClick: openLoadVaultModal
         }
       ]
     });
     screen.appendChild(topBar);
-
-    // Hidden file input for loading saved encrypted JSON
-    const fileInput = document.createElement('input');
-    fileInput.type = 'file';
-    fileInput.accept = '.json,application/json,text/plain';
-    fileInput.style.display = 'none';
-    fileInput.addEventListener('change', handleFileLoad);
-    screen.appendChild(fileInput);
 
     const content = document.createElement('div');
     content.className = 'screen-content';
@@ -94,7 +109,7 @@ export function renderBirthScreen(container) {
       <!-- Name Input -->
       <div class="text-field">
         <label for="birth-name-input">${t('Name', currentLang)}</label>
-        <input type="text" id="birth-name-input" value="${nameInput}" placeholder="${t('Name', currentLang)}">
+        <input type="text" id="birth-name-input" value="${escapeHtml(nameInput)}" placeholder="${t('Name', currentLang)}">
       </div>
 
       <!-- Birth Date & Time Pickers Row -->
@@ -114,7 +129,7 @@ export function renderBirthScreen(container) {
       <div class="text-field autocomplete-container">
         <label for="birth-place-input">${t('Place of Birth', currentLang)}</label>
         <div style="position: relative; display: flex; align-items: center;">
-          <input type="text" id="birth-place-input" value="${selectedLocName}" placeholder="${t('Search Location', currentLang)}" autocomplete="off" style="padding-right: 40px;">
+          <input type="text" id="birth-place-input" value="${escapeHtml(selectedLocName)}" placeholder="${t('Search Location', currentLang)}" autocomplete="off" style="padding-right: 40px;">
           <button type="button" id="birth-loc-toggle-btn" class="icon-btn" style="position: absolute; right: 4px; width: 36px; height: 36px;" aria-label="Toggle locations">
             <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: var(--color-on-surface-variant);">
               <path d="M7 10l5 5 5-5z"/>
@@ -134,7 +149,7 @@ export function renderBirthScreen(container) {
     screen.appendChild(content);
 
     // Event Bindings
-    content.querySelector('#load-saved-btn').addEventListener('click', () => fileInput.click());
+    content.querySelector('#load-saved-btn').addEventListener('click', openLoadVaultModal);
 
     const nameEl = content.querySelector('#birth-name-input');
     nameEl.addEventListener('input', (e) => { nameInput = e.target.value; });
@@ -144,7 +159,6 @@ export function renderBirthScreen(container) {
     const toggleBtn = content.querySelector('#birth-loc-toggle-btn');
     const dropdownEl = content.querySelector('#birth-loc-dropdown');
 
-    // Pre-fetch locations only once
     getLocationsList();
 
     function showDropdown(filtered) {
@@ -237,81 +251,49 @@ export function renderBirthScreen(container) {
     });
   }
 
-  async function handleFileLoad(e) {
-    const file = e.target.files[0];
-    if (!file) return;
+  function openLoadVaultModal() {
+    showSavedKundalisModal({
+      lang: currentLang,
+      title: t('Saved Kundalis', currentLang),
+      onSelectProfile: (saved) => {
+        nameInput = saved.name || '';
+        selectedLocName = saved.pob || '';
 
-    try {
-      const encryptedBase64 = await file.text();
-      const decryptedJson = await decryptKundaliData(encryptedBase64);
-      const saved = JSON.parse(decryptedJson);
+        if (saved.dob) {
+          const parts = saved.dob.split('-');
+          selectedDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        }
+        if (saved.tob) {
+          const parts = saved.tob.split(':');
+          selectedTime = new Date();
+          selectedTime.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0);
+        }
 
-      nameInput = saved.name || '';
-      selectedLocName = saved.locationName || '';
-      localChartStyle = saved.chartStyle || 'south';
-
-      if (saved.date) {
-        const parts = saved.date.split('-');
-        selectedDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        showChart = true;
+        renderView();
+        fetchChartData();
+        showSnackbar(`Loaded: ${nameInput || 'Kundali'}`);
       }
-      if (saved.time) {
-        const parts = saved.time.split(':');
-        selectedTime = new Date();
-        selectedTime.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0);
-      }
-
-      loadedData = {
-        dasha: saved.dashaResponse,
-        svg: saved.svgContent || ''
-      };
-
-      showChart = true;
-      renderView();
-      showSnackbar(`Loaded: ${nameInput || 'Kundali'}`);
-    } catch (err) {
-      showSnackbar(`${t('Load failed:', currentLang)} ${err.message}`);
-    }
+    });
   }
 
-  function handleSaveDownload() {
-    if (!loadedData || !loadedData.dasha) {
-      showSnackbar('No Kundali data to save.');
+  function handleSaveToVault() {
+    if (!selectedDate || !selectedTime) {
+      showSnackbar('Please enter Birth details before saving.');
       return;
     }
 
-    try {
-      const dateStr = selectedDate ? formatDateToISO(selectedDate) : '';
-      const timeStr = selectedTime ? formatTimeToHHMM(selectedTime) : '';
+    const dateStr = formatDateToISO(selectedDate);
+    const timeStr = formatTimeToHHMM(selectedTime);
 
-      const kundaliRecord = {
-        name: nameInput,
-        date: dateStr,
-        time: timeStr,
-        locationName: selectedLocName || null,
-        lat: selectedLocName ? null : state.state.lat,
-        lon: selectedLocName ? null : state.state.lon,
-        dashaResponse: loadedData.dasha,
-        chartUrl: null,
-        svgContent: loadedData.svg,
-        chartStyle: localChartStyle
-      };
+    state.saveKundaliProfile({
+      name: nameInput || 'Kundali',
+      dob: dateStr,
+      tob: timeStr,
+      pob: selectedLocName || ''
+    });
 
-      encryptKundaliData(JSON.stringify(kundaliRecord)).then((encryptedBase64) => {
-        const blob = new Blob([encryptedBase64], { type: 'application/json' });
-        const downloadUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const filename = `${nameInput || 'Kundali'} - ${dateStr}.json`;
-        a.href = downloadUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(downloadUrl);
-        showSnackbar(`${t('Saved!', currentLang)} (${filename})`);
-      });
-    } catch (err) {
-      showSnackbar(`${t('Save failed:', currentLang)} ${err.message}`);
-    }
+    showSnackbar(t('Saved!', currentLang));
   }
 
   function renderChartResult() {
@@ -334,9 +316,9 @@ export function renderBirthScreen(container) {
             showChartStyleModal({
               currentStyle: localChartStyle,
               lang: currentLang,
-              onSelect: (newStyle) => {
+              onSelect: async (newStyle) => {
                 localChartStyle = newStyle;
-                fetchChartData();
+                await reloadOnlySvg();
               }
             });
           }
@@ -348,7 +330,7 @@ export function renderBirthScreen(container) {
               <path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm2 16H5V5h11.17L19 7.83V19zm-7-7c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3zM6 6h9v4H6z"/>
             </svg>
           `,
-          onClick: handleSaveDownload
+          onClick: handleSaveToVault
         }
       ]
     });
@@ -360,6 +342,7 @@ export function renderBirthScreen(container) {
       <button class="tab-item ${activeTab === 0 ? 'active' : ''}" data-tab="0">${t('Info', currentLang)}</button>
       <button class="tab-item ${activeTab === 1 ? 'active' : ''}" data-tab="1">${t('Kundali', currentLang)}</button>
       <button class="tab-item ${activeTab === 2 ? 'active' : ''}" data-tab="2">${t('Dasha', currentLang)}</button>
+      <button class="tab-item ${activeTab === 3 ? 'active' : ''}" data-tab="3">${t('Karakas', currentLang)}</button>
     `;
     screen.appendChild(tabsBar);
 
@@ -377,6 +360,31 @@ export function renderBirthScreen(container) {
     });
 
     renderTabContent(tabContentContainer);
+  }
+
+  async function reloadOnlySvg() {
+    if (!loadedData) return;
+    try {
+      const dateStr = formatDateToISO(selectedDate);
+      const timeStr = formatTimeToHHMM(selectedTime);
+      const svg = await repository.fetchBirthChart(
+        selectedLocName ? null : state.state.lat,
+        selectedLocName ? null : state.state.lon,
+        selectedLocName || null,
+        dateStr,
+        timeStr,
+        nameInput,
+        currentLang,
+        localChartStyle
+      );
+      loadedData.svg = svg;
+      const tc = screen.querySelector('.screen-content');
+      if (tc && activeTab === 1) {
+        renderTabContent(tc);
+      }
+    } catch (err) {
+      console.warn('Failed to update Birth Kundali SVG:', err);
+    }
   }
 
   async function fetchChartData() {
@@ -398,7 +406,7 @@ export function renderBirthScreen(container) {
         timeStr,
         nameInput,
         currentLang,
-        state.state.dashaLevel,
+        3, // Always pass depth = 3
         localChartStyle
       );
 
@@ -431,76 +439,183 @@ export function renderBirthScreen(container) {
     container.innerHTML = '';
 
     if (activeTab === 0) {
-      // Info Tab
-      const dasha = loadedData.dasha;
+      // Info Tab (Matching Android BirthInfoTab)
+      const dasha = loadedData.dasha || {};
+      const kundali = loadedData.kundali || {};
+      const yogi = kundali.yogi_avayogi;
+      const atmakaraka = kundali.atmakaraka;
+      const darakaraka = kundali.darakaraka;
+      const panchanga = kundali.panchanga;
+
       const dateStr = selectedDate ? formatDateToISO(selectedDate) : '--';
       const timeStr = selectedTime ? formatTimeToHHMM(selectedTime) : '--';
 
+      const moon = dasha.moon || {};
+      const padaStr = moon.nakshatra_pada ? `, ${moon.nakshatra_pada}` : '';
+      const nakshatraPadaDisplay = `${moon.nakshatra || '--'}${padaStr}`;
+
       container.innerHTML = `
-        <div class="responsive-4col">
+        <div class="col" style="gap: 16px;">
           <!-- Entered Details Card -->
           <div class="card section-card">
-            <div class="section-header-title">${t('Entered Details', currentLang)}</div>
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Entered Details', currentLang)}</div>
             <div class="detail-row">
-              <span class="body-medium">${t('Name:', currentLang)}</span>
-              <span class="detail-row-val">${nameInput || '--'}</span>
+              <span class="body-medium">${t('Name', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(nameInput || '--')}</span>
             </div>
             <div class="detail-row">
-              <span class="body-medium">${t('Date:', currentLang)}</span>
+              <span class="body-medium">${t('Date', currentLang)}:</span>
               <span class="detail-row-val">${dateStr}</span>
             </div>
             <div class="detail-row">
-              <span class="body-medium">${t('Time:', currentLang)}</span>
+              <span class="body-medium">${t('Time', currentLang)}:</span>
               <span class="detail-row-val">${timeStr}</span>
             </div>
+            ${selectedLocName ? `
+              <div class="detail-row">
+                <span class="body-medium">${t('Location', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(selectedLocName)}</span>
+              </div>
+            ` : ''}
           </div>
 
           <!-- Moon Information Card -->
           <div class="card section-card">
-            <div class="section-header-title">${t('Moon Information', currentLang)}</div>
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Moon Information', currentLang)}</div>
             <div class="detail-row">
-              <span class="body-medium">${t('Rashi:', currentLang)}</span>
-              <span class="detail-row-val">${dasha.moon?.rasi || '--'}</span>
+              <span class="body-medium">${t('Rashi', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(moon.rasi || '--')}</span>
             </div>
             <div class="detail-row">
-              <span class="body-medium">${t('Nakshatra:', currentLang)}</span>
-              <span class="detail-row-val">${dasha.moon?.nakshatra || '--'}</span>
+              <span class="body-medium">${t('Nakshatra, Pada', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(nakshatraPadaDisplay)}</span>
             </div>
+            ${kundali.lagna ? `
+              <div class="detail-row">
+                <span class="body-medium">${t('Lagna', currentLang)}:</span>
+                <span class="detail-row-val">${formatDegrees(kundali.lagna.degree_in_rasi)}</span>
+              </div>
+            ` : ''}
           </div>
 
           <!-- Balance of Dasha Card -->
           <div class="card section-card">
-            <div class="section-header-title">${t('Balance of Dasha', currentLang)}</div>
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Balance of Dasha', currentLang)}</div>
             <div class="detail-row">
-              <span class="body-medium">${t('Lord:', currentLang)}</span>
-              <span class="detail-row-val">${dasha.dasha_balance?.lord || '--'}</span>
+              <span class="body-medium">${t('Lord', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(dasha.dasha_balance?.lord || '--')}</span>
             </div>
             <div class="detail-row">
-              <span class="body-medium">${t('Remaining:', currentLang)}</span>
+              <span class="body-medium">${t('Remaining', currentLang)}:</span>
               <span class="detail-row-val">${formatDecimalYears(dasha.dasha_balance?.remaining_years)}</span>
             </div>
           </div>
 
           <!-- Active Dasha Card -->
           <div class="card section-card">
-            <div class="section-header-title">${t('Active Dasha', currentLang)}</div>
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Active Dasha', currentLang)}</div>
             <div class="detail-row">
-              <span class="body-medium">${t('Mahadasha', currentLang)}</span>
-              <span class="detail-row-val">${dasha.active_dasha?.mahadasha || '--'}</span>
+              <span class="body-medium">${t('Mahadasha', currentLang)}:</span>
+              <span class="detail-row-val">${escapeHtml(dasha.active_dasha?.mahadasha || '--')}</span>
             </div>
             ${dasha.active_dasha?.antardasha ? `
               <div class="detail-row">
-                <span class="body-medium">${t('Antardasha', currentLang)}</span>
-                <span class="detail-row-val">${dasha.active_dasha.antardasha}</span>
+                <span class="body-medium">${t('Antardasha', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(dasha.active_dasha.antardasha)}</span>
               </div>
             ` : ''}
             ${dasha.active_dasha?.pratyantardasha ? `
               <div class="detail-row">
-                <span class="body-medium">${t('Pratyantardasha', currentLang)}</span>
-                <span class="detail-row-val">${dasha.active_dasha.pratyantardasha}</span>
+                <span class="body-medium">${t('Pratyantardasha', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(dasha.active_dasha.pratyantardasha)}</span>
               </div>
             ` : ''}
           </div>
+
+          <!-- Yogi and Avayogi Card -->
+          ${yogi ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Yogi and Aviyogi', currentLang)}</div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Yogi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(yogi.yogi_planet || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Avayogi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(yogi.avayogi_planet || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Duplicate Yogi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(yogi.duplicate_yogi || '--')}</span>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Chara Karakas Summary Card -->
+          ${(atmakaraka || darakaraka) ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Chara Karakas', currentLang)}</div>
+              ${atmakaraka ? `
+                <div class="detail-row">
+                  <span class="body-medium">${t('Atmakaraka', currentLang)}:</span>
+                  <span class="detail-row-val">${escapeHtml(atmakaraka.planet || '--')}</span>
+                </div>
+              ` : ''}
+              ${darakaraka ? `
+                <div class="detail-row">
+                  <span class="body-medium">${t('Darakaraka', currentLang)}:</span>
+                  <span class="detail-row-val">${escapeHtml(darakaraka.planet || '--')}</span>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Panchanga Details Card (At the last in Info tab) -->
+          ${panchanga ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Panchanga', currentLang)}</div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Samvatsara', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.samvatsara || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Ayana', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.ayana || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Rutu', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.rutu || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Masa', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.masa || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Paksha', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.paksha || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Vara', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.vara || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Tithi', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.tithi || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Nakshatra', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.nakshatra || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Yoga', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.yoga || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Karana', currentLang)}:</span>
+                <span class="detail-row-val">${escapeHtml(panchanga.karana || '--')}</span>
+              </div>
+            </div>
+          ` : ''}
         </div>
       `;
     } else if (activeTab === 1) {
@@ -515,9 +630,12 @@ export function renderBirthScreen(container) {
         previewDiv.innerHTML = `<p class="body-medium text-muted">No SVG chart available</p>`;
       }
       container.appendChild(previewDiv);
+    } else if (activeTab === 2) {
+      // Dasha Tab (Hierarchical Drill-Down matching Android DashaPeriodItem)
+      renderDashaTimeline(container, loadedData.dasha || {});
     } else {
-      // Dasha Tab
-      renderDashaTimeline(container, loadedData.dasha);
+      // Karakas Tab (Tab 3)
+      renderKarakasTab(container, loadedData.kundali || {});
     }
   }
 
@@ -530,10 +648,10 @@ export function renderBirthScreen(container) {
 
     if (selectedL1) {
       const breadcrumbs = document.createElement('div');
-      breadcrumbs.className = 'dasha-breadcrumbs';
+      breadcrumbs.className = 'dasha-breadcrumbs card-primary-container';
       breadcrumbs.innerHTML = `
-        <span class="dasha-crumb-clickable l1-crumb">L1: ${selectedL1.lord}</span>
-        ${selectedL2 ? `<span>&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${selectedL2.lord}</span>` : ''}
+        <span class="dasha-crumb-clickable l1-crumb">L1: ${escapeHtml(selectedL1.lord)}</span>
+        ${selectedL2 ? `<span class="dasha-crumb-separator">&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${escapeHtml(selectedL2.lord)}</span>` : ''}
       `;
       breadcrumbs.querySelector('.l1-crumb').addEventListener('click', () => {
         selectedL1 = null;
@@ -553,14 +671,24 @@ export function renderBirthScreen(container) {
     const canClick = selectedL2 === null;
 
     currentList.forEach(period => {
-      const rawStart = (period.start || '').split('T')[0];
-      const rawEnd = (period.end || '').split('T')[0];
+      const startFormatted = formatToDDMMYYYY(period.start);
+      const endFormatted = formatToDDMMYYYY(period.end);
 
       const itemCard = document.createElement('div');
-      itemCard.className = 'dasha-period-card';
+      itemCard.className = `card card-surface-variant dasha-period-card ${canClick && period.sub_periods && period.sub_periods.length > 0 ? 'card-clickable' : ''}`;
+
       itemCard.innerHTML = `
-        <span class="body-large font-bold">${period.lord}</span>
-        <span class="body-medium text-muted">${rawStart} to ${rawEnd}</span>
+        <div class="dasha-period-info">
+          <div class="dasha-period-title">${escapeHtml(period.lord)}</div>
+          <div class="dasha-period-dates">${startFormatted} to ${endFormatted}</div>
+        </div>
+        ${canClick && period.sub_periods && period.sub_periods.length > 0 ? `
+          <div class="dasha-period-arrow">
+            <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: currentColor;">
+              <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
+            </svg>
+          </div>
+        ` : ''}
       `;
 
       if (canClick && period.sub_periods && period.sub_periods.length > 0) {
@@ -581,5 +709,63 @@ export function renderBirthScreen(container) {
     container.appendChild(wrapper);
   }
 
+  function renderKarakasTab(container, kundaliData) {
+    const karakas = kundaliData.chara_karakas || [];
+
+    if (!karakas || karakas.length === 0) {
+      container.innerHTML = `
+        <div class="card text-center" style="padding: 24px;">
+          <p class="body-medium text-muted">No Karakas data available</p>
+        </div>
+      `;
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'flex';
+    wrapper.style.flexDirection = 'column';
+    wrapper.style.gap = '8px';
+
+    karakas.forEach(karaka => {
+      const card = document.createElement('div');
+      card.className = 'card section-card';
+      card.style.padding = '14px 16px';
+      card.innerHTML = `
+        <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">
+          ${t(karaka.karaka, currentLang)}
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Planet', currentLang) || 'Planet'}:</span>
+          <span class="detail-row-val">${escapeHtml(karaka.planet)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Degree', currentLang)}:</span>
+          <span class="detail-row-val">${formatDegrees(karaka.degree_in_rasi)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Rashi', currentLang)}:</span>
+          <span class="detail-row-val">${escapeHtml(karaka.rasi)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="body-medium">${t('Nakshatra, Pada', currentLang)}:</span>
+          <span class="detail-row-val">${escapeHtml(karaka.nakshatra)}, ${karaka.pada}</span>
+        </div>
+        ${karaka.signification ? `
+          <div style="margin-top: 6px; font-style: italic; font-weight: bold; color: var(--color-primary); font-size: 0.875rem;">
+            ${escapeHtml(karaka.signification)}
+          </div>
+        ` : ''}
+      `;
+      wrapper.appendChild(card);
+    });
+
+    container.appendChild(wrapper);
+  }
+
   renderView();
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

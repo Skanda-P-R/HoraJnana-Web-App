@@ -1,4 +1,4 @@
-const CACHE_NAME = 'horajnana-v12';
+const CACHE_NAME = 'horajnana-v19';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -11,13 +11,14 @@ const STATIC_ASSETS = [
   './css/screens.css',
   './js/config.js',
   './js/i18n.js',
-  './js/crypto.js',
   './js/state.js',
   './js/api.js',
   './js/repository.js',
   './js/router.js',
   './js/app.js',
   './js/ui/common.js',
+  './js/ui/components/vault.js',
+  './js/ui/components/tutorial.js',
   './js/ui/login.js',
   './js/ui/home.js',
   './js/ui/panchanga.js',
@@ -26,6 +27,7 @@ const STATIC_ASSETS = [
   './js/ui/muhurta.js',
   './js/ui/transit.js',
   './js/ui/birth.js',
+  './js/ui/matchmaking.js',
   './js/ui/locations.js',
   './js/ui/settings.js',
   './js/ui/licenses.js',

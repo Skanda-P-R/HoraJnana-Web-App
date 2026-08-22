@@ -2,7 +2,7 @@ import { router } from '../router.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
 
-export function renderTopAppBar({ title, showBack = false, onBack = null, actions = [] }) {
+export function renderTopAppBar({ title, showBack = false, onBack = null, actions = [], showAppIcon = false }) {
   const header = document.createElement('header');
   header.className = 'top-app-bar';
 
@@ -20,6 +20,14 @@ export function renderTopAppBar({ title, showBack = false, onBack = null, action
       else router.back();
     });
     header.appendChild(backBtn);
+  }
+
+  if (showAppIcon) {
+    const iconImg = document.createElement('img');
+    iconImg.src = 'assets/icons/icon-192.png';
+    iconImg.alt = 'HoraJnana Icon';
+    iconImg.className = 'top-app-bar-app-icon';
+    header.appendChild(iconImg);
   }
 
   const titleEl = document.createElement('h1');
@@ -73,16 +81,64 @@ export function showSnackbar(message, duration = 3000) {
   }, duration);
 }
 
-export function showConfirmDialog({ title, text, confirmText = 'OK', cancelText = 'Cancel', onConfirm, isDanger = false }) {
+export function showModal({ title = '', content, showActions = false, confirmText = 'OK', cancelText = 'Cancel', onConfirm = null }) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
 
   const card = document.createElement('div');
   card.className = 'modal-card';
 
+  if (title) {
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'title-large';
+    titleEl.style.marginBottom = '12px';
+    titleEl.textContent = title;
+    card.appendChild(titleEl);
+  }
+
+  if (typeof content === 'string') {
+    const p = document.createElement('div');
+    p.innerHTML = content;
+    card.appendChild(p);
+  } else if (content instanceof Node) {
+    card.appendChild(content);
+  }
+
+  if (showActions) {
+    const actions = document.createElement('div');
+    actions.className = 'modal-actions';
+    actions.innerHTML = `
+      <button class="btn btn-text cancel-btn">${cancelText}</button>
+      <button class="btn btn-primary confirm-btn">${confirmText}</button>
+    `;
+    actions.querySelector('.cancel-btn').addEventListener('click', () => overlay.remove());
+    actions.querySelector('.confirm-btn').addEventListener('click', () => {
+      overlay.remove();
+      if (onConfirm) onConfirm();
+    });
+    card.appendChild(actions);
+  }
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  return () => {
+    if (overlay.parentElement) overlay.remove();
+  };
+}
+
+export function showConfirmDialog({ title, text, message, confirmText = 'OK', cancelText = 'Cancel', onConfirm, isDanger = false }) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+
+  const card = document.createElement('div');
+  card.className = 'modal-card';
+
+  const displayMessage = message || text || '';
+
   card.innerHTML = `
     <h3 class="title-large">${title}</h3>
-    <p class="body-medium text-muted">${text}</p>
+    <p class="body-medium text-muted">${displayMessage}</p>
     <div class="modal-actions">
       <button class="btn btn-text cancel-btn">${cancelText}</button>
       <button class="btn ${isDanger ? 'btn-danger' : 'btn-primary'} confirm-btn">${confirmText}</button>
@@ -136,8 +192,7 @@ export function showDatePickerModal({ currentDate = new Date(), onSelect, lang =
     const selectedDay = selectedDateObj.getDate();
 
     let yearsOptions = '';
-    const currentYear = new Date().getFullYear();
-    for (let y = currentYear + 10; y >= 1920; y--) {
+    for (let y = 2300; y >= 1900; y--) {
       yearsOptions += `<option value="${y}" ${y === viewYear ? 'selected' : ''}>${y}</option>`;
     }
 
@@ -246,90 +301,193 @@ export function showTimePickerModal({ currentTime = new Date(), onSelect, lang =
   card.className = 'modal-card';
   card.style.maxWidth = '340px';
 
-  let hours = currentTime.getHours();
-  let minutes = currentTime.getMinutes();
+  let rawHours = currentTime.getHours();
+  let selectedMinutes = currentTime.getMinutes();
+  let isPm = rawHours >= 12;
+  let selectedHours12 = rawHours % 12 === 0 ? 12 : rawHours % 12;
+  let activeMode = 'hours'; // 'hours' or 'minutes'
   const isKn = lang === 'kn';
 
-  function updateDisplay() {
-    const pad = (n) => String(n).padStart(2, '0');
-    card.querySelector('#tp-hour-val').textContent = pad(hours);
-    card.querySelector('#tp-min-val').textContent = pad(minutes);
+  function getFinalHours() {
+    if (isPm) {
+      return selectedHours12 === 12 ? 12 : selectedHours12 + 12;
+    } else {
+      return selectedHours12 === 12 ? 0 : selectedHours12;
+    }
   }
 
-  const pad = (n) => String(n).padStart(2, '0');
+  function renderPicker() {
+    const pad = (n) => String(n).padStart(2, '0');
+    const displayHourStr = pad(selectedHours12);
+    const displayMinStr = pad(selectedMinutes);
 
-  card.innerHTML = `
-    <h3 class="title-medium" style="text-align: center; color: var(--color-primary);">
-      ${isKn ? 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ' : 'Select Time'}
-    </h3>
+    card.innerHTML = `
+      <h3 class="title-medium" style="text-align: center; color: var(--color-primary); margin-bottom: 12px;">
+        ${isKn ? 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ' : 'Select Time'}
+      </h3>
 
-    <div class="timepicker-container">
-      <!-- Hours Column -->
-      <div class="timepicker-col">
-        <button type="button" id="tp-hour-inc" class="timepicker-btn" aria-label="Increase Hour">
-          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
-        </button>
-        <div id="tp-hour-val" class="timepicker-digit">${pad(hours)}</div>
-        <button type="button" id="tp-hour-dec" class="timepicker-btn" aria-label="Decrease Hour">
-          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
-        </button>
+      <!-- Header with Digits & AM/PM -->
+      <div class="timepicker-m3-header">
+        <div class="timepicker-m3-inputs">
+          <div id="tp-box-hours" class="timepicker-m3-box ${activeMode === 'hours' ? 'active' : ''}">
+            ${displayHourStr}
+          </div>
+          <div class="timepicker-m3-colon">:</div>
+          <div id="tp-box-mins" class="timepicker-m3-box ${activeMode === 'minutes' ? 'active' : ''}">
+            ${displayMinStr}
+          </div>
+        </div>
+
+        <div class="timepicker-m3-ampm">
+          <button type="button" id="tp-btn-am" class="timepicker-m3-period-btn ${!isPm ? 'active' : ''}">AM</button>
+          <button type="button" id="tp-btn-pm" class="timepicker-m3-period-btn ${isPm ? 'active' : ''}">PM</button>
+        </div>
       </div>
 
-      <div class="timepicker-colon">:</div>
-
-      <!-- Minutes Column -->
-      <div class="timepicker-col">
-        <button type="button" id="tp-min-inc" class="timepicker-btn" aria-label="Increase Minute">
-          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
-        </button>
-        <div id="tp-min-val" class="timepicker-digit">${pad(minutes)}</div>
-        <button type="button" id="tp-min-dec" class="timepicker-btn" aria-label="Decrease Minute">
-          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
-        </button>
+      <!-- Clock Dial -->
+      <div id="tp-clock-dial" class="timepicker-m3-clock-dial">
+        <div class="timepicker-m3-center-pin"></div>
+        <div id="tp-clock-hand" class="timepicker-m3-hand">
+          <div class="timepicker-m3-hand-end"></div>
+        </div>
+        <div id="tp-clock-numbers"></div>
       </div>
-    </div>
 
-    <div class="modal-actions">
-      <button type="button" id="tp-now-btn" class="btn btn-text">${isKn ? 'ಈಗ' : 'Now'}</button>
-      <div style="flex: 1;"></div>
-      <button type="button" id="tp-cancel-btn" class="btn btn-text">${t('Cancel', lang)}</button>
-      <button type="button" id="tp-ok-btn" class="btn btn-primary">${t('OK', lang)}</button>
-    </div>
-  `;
+      <div class="modal-actions" style="margin-top: 8px;">
+        <button type="button" id="tp-now-btn" class="btn btn-text">${isKn ? 'ಈಗ' : 'Now'}</button>
+        <div style="flex: 1;"></div>
+        <button type="button" id="tp-cancel-btn" class="btn btn-text">${t('Cancel', lang)}</button>
+        <button type="button" id="tp-ok-btn" class="btn btn-primary">${t('OK', lang)}</button>
+      </div>
+    `;
 
-  card.querySelector('#tp-hour-inc').addEventListener('click', () => {
-    hours = (hours + 1) % 24;
-    updateDisplay();
-  });
-  card.querySelector('#tp-hour-dec').addEventListener('click', () => {
-    hours = (hours - 1 + 24) % 24;
-    updateDisplay();
-  });
+    // Render Numbers on Dial
+    const numContainer = card.querySelector('#tp-clock-numbers');
+    const hand = card.querySelector('#tp-clock-hand');
+    const dialRadius = 88; // px from center
 
-  card.querySelector('#tp-min-inc').addEventListener('click', () => {
-    minutes = (minutes + 1) % 60;
-    updateDisplay();
-  });
-  card.querySelector('#tp-min-dec').addEventListener('click', () => {
-    minutes = (minutes - 1 + 60) % 60;
-    updateDisplay();
-  });
+    if (activeMode === 'hours') {
+      const angle = (selectedHours12 % 12) * 30 - 90;
+      hand.style.width = `${dialRadius}px`;
+      hand.style.transform = `rotate(${angle}deg)`;
 
-  card.querySelector('#tp-now-btn').addEventListener('click', () => {
-    const now = new Date();
-    hours = now.getHours();
-    minutes = now.getMinutes();
-    updateDisplay();
-  });
+      for (let h = 1; h <= 12; h++) {
+        const rad = ((h * 30 - 90) * Math.PI) / 180;
+        const x = 115 + dialRadius * Math.cos(rad);
+        const y = 115 + dialRadius * Math.sin(rad);
 
-  card.querySelector('#tp-cancel-btn').addEventListener('click', () => overlay.remove());
-  card.querySelector('#tp-ok-btn').addEventListener('click', () => {
-    overlay.remove();
-    const result = new Date(currentTime.getTime());
-    result.setHours(hours, minutes, 0, 0);
-    if (onSelect) onSelect(result);
-  });
+        const numEl = document.createElement('div');
+        numEl.className = `timepicker-m3-num ${h === selectedHours12 ? 'selected' : ''}`;
+        numEl.style.left = `${x}px`;
+        numEl.style.top = `${y}px`;
+        numEl.textContent = String(h);
 
+        numEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedHours12 = h;
+          activeMode = 'minutes';
+          renderPicker();
+        });
+
+        numContainer.appendChild(numEl);
+      }
+    } else {
+      const angle = selectedMinutes * 6 - 90;
+      hand.style.width = `${dialRadius}px`;
+      hand.style.transform = `rotate(${angle}deg)`;
+
+      for (let m = 0; m < 60; m += 5) {
+        const rad = ((m * 6 - 90) * Math.PI) / 180;
+        const x = 115 + dialRadius * Math.cos(rad);
+        const y = 115 + dialRadius * Math.sin(rad);
+
+        const numEl = document.createElement('div');
+        numEl.className = `timepicker-m3-num ${m === selectedMinutes ? 'selected' : ''}`;
+        numEl.style.left = `${x}px`;
+        numEl.style.top = `${y}px`;
+        numEl.textContent = pad(m);
+
+        numEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedMinutes = m;
+          renderPicker();
+        });
+
+        numContainer.appendChild(numEl);
+      }
+    }
+
+    // Dial Click / Drag handler
+    const dialEl = card.querySelector('#tp-clock-dial');
+    function handleDialPointer(e) {
+      const rect = dialEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+      const dx = clientX - centerX;
+      const dy = clientY - centerY;
+      let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+      if (deg < 0) deg += 360;
+
+      if (activeMode === 'hours') {
+        let val = Math.round(deg / 30);
+        if (val === 0) val = 12;
+        selectedHours12 = val;
+      } else {
+        let val = Math.round(deg / 6);
+        if (val === 60) val = 0;
+        selectedMinutes = val;
+      }
+      renderPicker();
+    }
+
+    dialEl.addEventListener('click', handleDialPointer);
+
+    // Box clicks
+    card.querySelector('#tp-box-hours').addEventListener('click', () => {
+      activeMode = 'hours';
+      renderPicker();
+    });
+
+    card.querySelector('#tp-box-mins').addEventListener('click', () => {
+      activeMode = 'minutes';
+      renderPicker();
+    });
+
+    // AM/PM clicks
+    card.querySelector('#tp-btn-am').addEventListener('click', () => {
+      isPm = false;
+      renderPicker();
+    });
+
+    card.querySelector('#tp-btn-pm').addEventListener('click', () => {
+      isPm = true;
+      renderPicker();
+    });
+
+    // Now button
+    card.querySelector('#tp-now-btn').addEventListener('click', () => {
+      const now = new Date();
+      const h = now.getHours();
+      selectedMinutes = now.getMinutes();
+      isPm = h >= 12;
+      selectedHours12 = h % 12 === 0 ? 12 : h % 12;
+      renderPicker();
+    });
+
+    // Cancel & OK
+    card.querySelector('#tp-cancel-btn').addEventListener('click', () => overlay.remove());
+    card.querySelector('#tp-ok-btn').addEventListener('click', () => {
+      overlay.remove();
+      const result = new Date(currentTime.getTime());
+      result.setHours(getFinalHours(), selectedMinutes, 0, 0);
+      if (onSelect) onSelect(result);
+    });
+  }
+
+  renderPicker();
   overlay.appendChild(card);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.remove();

@@ -126,6 +126,18 @@ export const api = {
     return resp.json();
   },
 
+  getKundali: async (params) => {
+    const qs = buildQueryString(params);
+    const resp = await request(`api/v1/kundali?${qs}`);
+    return resp.json();
+  },
+
+  getBirthKundali: async (params) => {
+    const qs = buildQueryString(params);
+    const resp = await request(`api/v1/kundali/birth?${qs}`);
+    return resp.json();
+  },
+
   getKundaliSvg: async (params) => {
     const qs = buildQueryString(params);
     const resp = await request(`api/v1/kundali/svg?${qs}`);
@@ -140,6 +152,29 @@ export const api = {
 
   getLocations: async () => {
     const resp = await request('api/v1/locations');
+    return resp.json();
+  },
+
+  addLocation: async (locationData) => {
+    const resp = await request('api/v1/locations', {
+      method: 'POST',
+      body: locationData
+    });
+    return resp.json();
+  },
+
+  deleteLocation: async (name) => {
+    const resp = await request(`api/v1/locations/${encodeURIComponent(name)}`, {
+      method: 'DELETE'
+    });
+    return resp.json();
+  },
+
+  matchMaking: async (requestBody) => {
+    const resp = await request('api/v1/matchmaking', {
+      method: 'POST',
+      body: requestBody
+    });
     return resp.json();
   }
 };

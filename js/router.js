@@ -49,14 +49,17 @@ class Router {
       return;
     }
 
+    // Extract route base ignoring query params like #home?forceTutorial=true
+    const routeBase = hash.split('?')[0];
+
     // Authentication Guard
-    if (!state.state.sessionToken && hash !== 'login' && hash !== 'privacy_policy') {
+    if (!state.state.sessionToken && routeBase !== 'login' && routeBase !== 'privacy_policy') {
       window.location.hash = '#login';
       return;
     }
 
     // Privacy Guard
-    if (state.state.sessionToken && !state.state.privacyAccepted && hash !== 'location_required' && hash !== 'privacy_policy' && hash !== 'login') {
+    if (state.state.sessionToken && !state.state.privacyAccepted && routeBase !== 'location_required' && routeBase !== 'privacy_policy' && routeBase !== 'login') {
       window.location.hash = '#location_required';
       return;
     }
@@ -70,9 +73,9 @@ class Router {
       this.currentCleanUp = null;
     }
 
-    const render = this.routes[hash] || this.routes['home'];
+    const render = this.routes[routeBase] || this.routes['home'];
     if (render && this.appContainer) {
-      this.currentRoute = hash;
+      this.currentRoute = routeBase;
       this.appContainer.innerHTML = '';
       const cleanup = render(this.appContainer);
       if (cleanup) {

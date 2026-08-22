@@ -30,6 +30,7 @@ class StateManager {
       lon: lonStr ? parseFloat(lonStr) : null,
       sessionToken: localStorage.getItem('hora_session_token') || null,
       privacyAccepted: localStorage.getItem('hora_privacy_accepted') === 'true',
+      tutorialShown: localStorage.getItem('horajnana_tutorial_shown') === 'true',
       deviceUuid: deviceUuid
     };
   }
@@ -153,16 +154,154 @@ class StateManager {
     this.notify();
   }
 
+  setTutorialShown(shown) {
+    this.state.tutorialShown = shown;
+    localStorage.setItem('horajnana_tutorial_shown', shown ? 'true' : 'false');
+    this.notify();
+  }
+
+  getSavedKundalis() {
+    try {
+      const raw = localStorage.getItem('horajnana_saved_kundalis');
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      console.error('Error loading saved kundalis:', e);
+      return [];
+    }
+  }
+
+  saveKundaliProfile(profile) {
+    const list = this.getSavedKundalis();
+    const cleanName = (profile.name || '').trim().toLowerCase();
+    const cleanDob = (profile.dob || '').trim();
+    const cleanTob = (profile.tob || '').trim();
+    const cleanPob = (profile.pob || '').trim().toLowerCase();
+
+    // Check if an identical profile already exists
+    const existingIdx = list.findIndex(p => 
+      (p.name || '').trim().toLowerCase() === cleanName &&
+      (p.dob || '').trim() === cleanDob &&
+      (p.tob || '').trim() === cleanTob &&
+      (p.pob || '').trim().toLowerCase() === cleanPob
+    );
+
+    if (existingIdx !== -1) {
+      // Update existing instead of creating duplicate
+      list[existingIdx] = {
+        ...list[existingIdx],
+        name: profile.name || list[existingIdx].name,
+        dob: profile.dob || list[existingIdx].dob,
+        tob: profile.tob || list[existingIdx].tob,
+        pob: profile.pob || list[existingIdx].pob,
+        updatedAt: Date.now()
+      };
+      localStorage.setItem('horajnana_saved_kundalis', JSON.stringify(list));
+      return list[existingIdx];
+    }
+
+    const newProfile = {
+      id: profile.id || 'k_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      name: profile.name || '',
+      dob: profile.dob || '',
+      tob: profile.tob || '',
+      pob: profile.pob || '',
+      createdAt: profile.createdAt || Date.now()
+    };
+    list.unshift(newProfile);
+    localStorage.setItem('horajnana_saved_kundalis', JSON.stringify(list));
+    return newProfile;
+  }
+
+  updateKundaliProfile(id, profile) {
+    const list = this.getSavedKundalis();
+    const idx = list.findIndex(p => p.id === id);
+    if (idx !== -1) {
+      list[idx] = {
+        ...list[idx],
+        name: profile.name !== undefined ? profile.name : list[idx].name,
+        dob: profile.dob !== undefined ? profile.dob : list[idx].dob,
+        tob: profile.tob !== undefined ? profile.tob : list[idx].tob,
+        pob: profile.pob !== undefined ? profile.pob : list[idx].pob,
+        updatedAt: Date.now()
+      };
+      localStorage.setItem('horajnana_saved_kundalis', JSON.stringify(list));
+      return list[idx];
+    }
+    return null;
+  }
+
+  deleteKundaliProfile(id) {
+    let list = this.getSavedKundalis();
+    list = list.filter(p => p.id !== id);
+    localStorage.setItem('horajnana_saved_kundalis', JSON.stringify(list));
+  }
+
+  exportKundalisJson() {
+    const list = this.getSavedKundalis();
+    return JSON.stringify(list, null, 2);
+  }
+
+  importKundalisJson(jsonString) {
+    try {
+      const parsed = JSON.parse(jsonString);
+      if (!Array.isArray(parsed)) {
+        return { success: false, error: 'Invalid JSON: expected an array of profiles' };
+      }
+      const existing = this.getSavedKundalis();
+      let addedCount = 0;
+
+      parsed.forEach(item => {
+        if (item && item.name && item.dob && item.tob) {
+          const cName = (item.name || '').trim().toLowerCase();
+          const cDob = (item.dob || '').trim();
+          const cTob = (item.tob || '').trim();
+          const cPob = (item.pob || '').trim().toLowerCase();
+
+          const isDuplicate = existing.some(p =>
+            (p.name || '').trim().toLowerCase() === cName &&
+            (p.dob || '').trim() === cDob &&
+            (p.tob || '').trim() === cTob &&
+            (p.pob || '').trim().toLowerCase() === cPob
+          );
+
+          if (!isDuplicate) {
+            existing.unshift({
+              id: item.id || 'k_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+              name: item.name,
+              dob: item.dob,
+              tob: item.tob,
+              pob: item.pob || '',
+              createdAt: item.createdAt || Date.now()
+            });
+            addedCount++;
+          }
+        }
+      });
+
+      localStorage.setItem('horajnana_saved_kundalis', JSON.stringify(existing));
+      return { success: true, count: addedCount };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  clearSavedKundalis() {
+    localStorage.removeItem('horajnana_saved_kundalis');
+    this.notify();
+  }
+
   resetSettings() {
     const privacyAccepted = this.state.privacyAccepted;
     const deviceUuid = this.state.deviceUuid;
     const sessionToken = this.state.sessionToken;
+    const savedKundalis = localStorage.getItem('horajnana_saved_kundalis');
 
     localStorage.clear();
 
     localStorage.setItem('hora_device_uuid', deviceUuid);
     if (sessionToken) localStorage.setItem('hora_session_token', sessionToken);
     localStorage.setItem('hora_privacy_accepted', privacyAccepted ? 'true' : 'false');
+    if (savedKundalis) localStorage.setItem('horajnana_saved_kundalis', savedKundalis);
 
     this.state = this.loadInitialState();
     this.notify();
