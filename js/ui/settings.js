@@ -95,10 +95,24 @@ export function renderSettingsScreen(container) {
     <!-- App Colour Palette Section -->
     <div class="col" style="gap: 8px;">
       <h4 class="title-medium">${t('App Colour Palette', currentLang)}</h4>
-      <div class="row" style="gap: 16px; padding: 4px 8px;">
-        ${PALETTES.map(p => `
-          <div class="color-swatch-circle ${currentTheme === p.name ? 'selected' : ''}" data-theme="${p.name}" style="background-color: ${p.color};"></div>
-        `).join('')}
+      
+      <!-- Reset to Default Colour Row -->
+      <div id="default-green-reset-row" class="row" style="gap: 12px; align-items: center; cursor: pointer; padding: 4px 0; width: fit-content;">
+        <div id="default-green-swatch" class="default-theme-circle ${currentTheme === 'green' ? 'selected' : ''}" style="background-color: #2E6C38;" title="${t('Reset to Default Colour', currentLang)}">
+          ${currentTheme === 'green' ? `
+            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: #FFFFFF;">
+              <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+            </svg>
+          ` : ''}
+        </div>
+        <span class="body-medium font-bold" style="color: var(--color-primary); cursor: pointer;">
+          ${t('Reset to Default Colour', currentLang)}
+        </span>
+      </div>
+
+      <!-- Interactive RGB Color Wheel -->
+      <div class="color-wheel-container">
+        <canvas id="color-wheel-canvas" class="color-wheel-canvas" width="180" height="180"></canvas>
       </div>
     </div>
 
@@ -218,16 +232,25 @@ export function renderSettingsScreen(container) {
     });
   });
 
-  // Color Palette clicks
-  content.querySelectorAll('.color-swatch-circle').forEach(circle => {
-    circle.addEventListener('click', () => {
+  // Default Green / Reset to Default Color Click
+  content.querySelector('#default-green-reset-row')?.addEventListener('click', () => {
+    const scrollPos = window.scrollY;
+    state.setTheme('green');
+    renderSettingsScreen(container);
+    window.scrollTo(0, scrollPos);
+  });
+
+  // Interactive RGB Color Wheel
+  const canvasEl = content.querySelector('#color-wheel-canvas');
+  if (canvasEl) {
+    initColorWheel(canvasEl, state.state.customThemeColor || '#43A047', (hex) => {
+      state.setCustomThemeColor(hex);
+    }, () => {
       const scrollPos = window.scrollY;
-      const theme = circle.getAttribute('data-theme');
-      state.setTheme(theme);
       renderSettingsScreen(container);
       window.scrollTo(0, scrollPos);
     });
-  });
+  }
 
   // Chart Style clicks
   content.querySelectorAll('.selectable-tile[data-style]').forEach(tile => {
@@ -332,4 +355,184 @@ export function renderSettingsScreen(container) {
       }
     });
   });
+}
+
+function hexToRgb(hex) {
+  let c = (hex || '').replace('#', '');
+  if (c.length === 3) c = c.split('').map(x => x + x).join('');
+  const num = parseInt(c || '0', 16);
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
+
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, v = max;
+  const d = max - min;
+  s = max === 0 ? 0 : d / max;
+  if (max === min) {
+    h = 0;
+  } else {
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h *= 60;
+  }
+  return { h, s, v };
+}
+
+function hsvToRgb(h, s, v) {
+  let r = 0, g = 0, b = 0;
+  const i = Math.floor((h / 60) % 6);
+  const f = (h / 60) - Math.floor(h / 60);
+  const p = v * (1 - s);
+  const q = v * (1 - f * s);
+  const t = v * (1 - (1 - f) * s);
+  switch (i) {
+    case 0: r = v; g = t; b = p; break;
+    case 1: r = q; g = v; b = p; break;
+    case 2: r = p; g = v; b = t; break;
+    case 3: r = p; g = q; b = v; break;
+    case 4: r = t; g = p; b = v; break;
+    case 5: r = v; g = p; b = q; break;
+  }
+  return {
+    r: Math.round(r * 255),
+    g: Math.round(g * 255),
+    b: Math.round(b * 255)
+  };
+}
+
+function rgbToHex(r, g, b) {
+  const toHex = (n) => n.toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
+
+function initColorWheel(canvasEl, initialHex, onColorChange, onDragEnd) {
+  const ctx = canvasEl.getContext('2d');
+  const width = canvasEl.width;
+  const height = canvasEl.height;
+  const radius = Math.min(width, height) / 2;
+  const centerX = width / 2;
+  const centerY = height / 2;
+
+  let currentHsv = { h: 120, s: 1, v: 1 };
+  if (initialHex) {
+    const rgb = hexToRgb(initialHex);
+    currentHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+  }
+
+  function drawWheel() {
+    ctx.clearRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+
+    // 1. Sweep Hue Gradient
+    if (ctx.createConicGradient) {
+      const conicGrad = ctx.createConicGradient(0, centerX, centerY);
+      conicGrad.addColorStop(0, '#FF0000');
+      conicGrad.addColorStop(1 / 6, '#FFFF00');
+      conicGrad.addColorStop(2 / 6, '#00FF00');
+      conicGrad.addColorStop(3 / 6, '#00FFFF');
+      conicGrad.addColorStop(4 / 6, '#0000FF');
+      conicGrad.addColorStop(5 / 6, '#FF00FF');
+      conicGrad.addColorStop(1, '#FF0000');
+      ctx.fillStyle = conicGrad;
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      for (let angle = 0; angle < 360; angle++) {
+        const startAngle = (angle - 1) * Math.PI / 180;
+        const endAngle = (angle + 1) * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = `hsl(${angle}, 100%, 50%)`;
+        ctx.fill();
+      }
+    }
+
+    // 2. Radial Saturation Gradient (Center White to Edge Transparent)
+    const radialGrad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+    radialGrad.addColorStop(0, '#FFFFFF');
+    radialGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = radialGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.restore();
+
+    // 3. Pointer
+    const angleRad = (currentHsv.h * Math.PI) / 180;
+    const dist = currentHsv.s * radius;
+    const px = centerX + dist * Math.cos(angleRad);
+    const py = centerY + dist * Math.sin(angleRad);
+
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#000000';
+    ctx.fill();
+  }
+
+  function handlePointer(e) {
+    const rect = canvasEl.getBoundingClientRect();
+    const scaleX = canvasEl.width / rect.width;
+    const scaleY = canvasEl.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+    const dx = x - centerX;
+    const dy = y - centerY;
+    const distance = Math.min(radius, Math.sqrt(dx * dx + dy * dy));
+
+    let angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (angleDeg < 0) angleDeg += 360;
+
+    const sat = distance / radius;
+    currentHsv = { h: angleDeg, s: sat, v: 1 };
+    drawWheel();
+
+    const rgb = hsvToRgb(angleDeg, sat, 1);
+    const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
+    onColorChange(hex);
+  }
+
+  let isDragging = false;
+  canvasEl.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    canvasEl.setPointerCapture(e.pointerId);
+    handlePointer(e);
+  });
+
+  canvasEl.addEventListener('pointermove', (e) => {
+    if (isDragging) {
+      handlePointer(e);
+    }
+  });
+
+  const stopDrag = (e) => {
+    if (isDragging) {
+      isDragging = false;
+      try { canvasEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      if (onDragEnd) onDragEnd();
+    }
+  };
+
+  canvasEl.addEventListener('pointerup', stopDrag);
+  canvasEl.addEventListener('pointercancel', stopDrag);
+
+  drawWheel();
 }

@@ -17,10 +17,20 @@ class StateManager {
 
     const latStr = localStorage.getItem('hora_lat');
     const lonStr = localStorage.getItem('hora_lon');
+    let recentColors = [];
+    try {
+      const stored = localStorage.getItem('hora_recent_colors');
+      if (stored) recentColors = JSON.parse(stored);
+      if (!Array.isArray(recentColors)) recentColors = [];
+    } catch (_) {
+      recentColors = [];
+    }
 
     return {
       theme: localStorage.getItem('hora_theme') || DEFAULT_THEME,
       themeMode: localStorage.getItem('hora_theme_mode') || DEFAULT_THEME_MODE,
+      customThemeColor: localStorage.getItem('hora_custom_theme_color') || null,
+      recentColors: recentColors,
       lang: localStorage.getItem('hora_lang') || DEFAULT_LANG,
       dashaLevel: parseInt(localStorage.getItem('hora_dasha_level') || DEFAULT_DASHA_LEVEL, 10),
       chartStyle: localStorage.getItem('hora_chart_style') || DEFAULT_CHART_STYLE,
@@ -68,11 +78,57 @@ class StateManager {
     }
     document.documentElement.setAttribute('data-mode', effectiveMode);
 
+    const rootStyle = document.documentElement.style;
+    if (this.state.theme === 'custom' && this.state.customThemeColor) {
+      const hex = this.state.customThemeColor;
+      const isDark = effectiveMode === 'dark';
+      const rgba = (h, a) => {
+        let clean = h.replace('#', '');
+        if (clean.length === 3) clean = clean.split('').map(c => c + c).join('');
+        const num = parseInt(clean, 16);
+        const r = (num >> 16) & 255;
+        const g = (num >> 8) & 255;
+        const b = num & 255;
+        return `rgba(${r}, ${g}, ${b}, ${a})`;
+      };
+
+      if (isDark) {
+        rootStyle.setProperty('--color-primary', hex);
+        rootStyle.setProperty('--color-on-primary', '#000000');
+        rootStyle.setProperty('--color-primary-container', rgba(hex, 0.7));
+        rootStyle.setProperty('--color-on-primary-container', '#FFFFFF');
+        rootStyle.setProperty('--color-secondary', rgba(hex, 0.8));
+        rootStyle.setProperty('--color-on-secondary', '#000000');
+        rootStyle.setProperty('--color-secondary-container', rgba(hex, 0.5));
+        rootStyle.setProperty('--color-on-secondary-container', '#FFFFFF');
+      } else {
+        rootStyle.setProperty('--color-primary', hex);
+        rootStyle.setProperty('--color-on-primary', '#FFFFFF');
+        rootStyle.setProperty('--color-primary-container', rgba(hex, 0.2));
+        rootStyle.setProperty('--color-on-primary-container', hex);
+        rootStyle.setProperty('--color-secondary', rgba(hex, 0.7));
+        rootStyle.setProperty('--color-on-secondary', '#FFFFFF');
+        rootStyle.setProperty('--color-secondary-container', rgba(hex, 0.15));
+        rootStyle.setProperty('--color-on-secondary-container', hex);
+      }
+    } else {
+      rootStyle.removeProperty('--color-primary');
+      rootStyle.removeProperty('--color-on-primary');
+      rootStyle.removeProperty('--color-primary-container');
+      rootStyle.removeProperty('--color-on-primary-container');
+      rootStyle.removeProperty('--color-secondary');
+      rootStyle.removeProperty('--color-on-secondary');
+      rootStyle.removeProperty('--color-secondary-container');
+      rootStyle.removeProperty('--color-on-secondary-container');
+      rootStyle.removeProperty('--color-surface-variant');
+      rootStyle.removeProperty('--color-on-surface-variant');
+    }
+
     // Update meta theme-color tag for mobile browser address bar
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
       const isDark = effectiveMode === 'dark';
-      metaThemeColor.setAttribute('content', isDark ? '#1A1C19' : '#C8E6C9');
+      metaThemeColor.setAttribute('content', isDark ? '#1A1C19' : (this.state.customThemeColor || '#C8E6C9'));
     }
   }
 
@@ -89,6 +145,25 @@ class StateManager {
   setTheme(theme) {
     this.state.theme = theme;
     localStorage.setItem('hora_theme', theme);
+    if (theme !== 'custom') {
+      this.state.customThemeColor = null;
+      localStorage.removeItem('hora_custom_theme_color');
+    }
+    this.notify();
+  }
+
+  setCustomThemeColor(hex) {
+    if (!hex) return;
+    this.state.theme = 'custom';
+    this.state.customThemeColor = hex;
+    localStorage.setItem('hora_theme', 'custom');
+    localStorage.setItem('hora_custom_theme_color', hex);
+
+    const existing = Array.isArray(this.state.recentColors) ? this.state.recentColors : [];
+    const updated = [hex, ...existing.filter(c => c && c.toLowerCase() !== hex.toLowerCase())].slice(0, 5);
+    this.state.recentColors = updated;
+    localStorage.setItem('hora_recent_colors', JSON.stringify(updated));
+
     this.notify();
   }
 

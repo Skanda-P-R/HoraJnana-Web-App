@@ -335,3 +335,64 @@
   --color-error-container: #93000A;
   --color-on-error-container: #FFDAD6;
 }
+
+/* Custom Light Theme Base */
+[data-theme="custom"][data-mode="light"],
+[data-theme="custom"]:not([data-mode="dark"]) {
+  --color-primary: #43A047;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #C8E6C9;
+  --color-on-primary-container: #00390A;
+  
+  --color-secondary: #388E3C;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #A5D6A7;
+  --color-on-secondary-container: #00390A;
+  
+  --color-tertiary: #2E7D32;
+  --color-on-tertiary: #FFFFFF;
+  --color-tertiary-container: #C8E6C9;
+  --color-on-tertiary-container: #00390A;
+  
+  --color-background: #FFFBFF;
+  --color-on-background: #1A1C19;
+  --color-surface: #FFFBFF;
+  --color-on-surface: #1A1C19;
+  --color-surface-variant: #EDF1EA;
+  --color-on-surface-variant: #00390A;
+  --color-outline: #72796F;
+  --color-error: #BA1A1A;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #410002;
+}
+
+/* Custom Dark Theme Base */
+[data-theme="custom"][data-mode="dark"] {
+  --color-primary: #A5D6A7;
+  --color-on-primary: #00390A;
+  --color-primary-container: #005313;
+  --color-on-primary-container: #A5D6A7;
+  
+  --color-secondary: #81C784;
+  --color-on-secondary: #00390A;
+  --color-secondary-container: #005313;
+  --color-on-secondary-container: #A5D6A7;
+  
+  --color-tertiary: #C8E6C9;
+  --color-on-tertiary: #00390A;
+  --color-tertiary-container: #005313;
+  --color-on-tertiary-container: #C8E6C9;
+  
+  --color-background: #1A1C19;
+  --color-on-background: #E2E3DD;
+  --color-surface: #1A1C19;
+  --color-on-surface: #E2E3DD;
+  --color-surface-variant: #424940;
+  --color-on-surface-variant: #C2C9BD;
+  --color-outline: #8C9388;
+  --color-error: #FFB4AB;
+  --color-on-error: #690005;
+  --color-error-container: #93000A;
+  --color-on-error-container: #FFDAD6;
+}

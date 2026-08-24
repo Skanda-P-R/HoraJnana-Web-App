@@ -306,7 +306,9 @@ export function showTimePickerModal({ currentTime = new Date(), onSelect, lang =
   let isPm = rawHours >= 12;
   let selectedHours12 = rawHours % 12 === 0 ? 12 : rawHours % 12;
   let activeMode = 'hours'; // 'hours' or 'minutes'
+  let isDraggingDial = false;
   const isKn = lang === 'kn';
+  const pad = (n) => String(n).padStart(2, '0');
 
   function getFinalHours() {
     if (isPm) {
@@ -317,7 +319,6 @@ export function showTimePickerModal({ currentTime = new Date(), onSelect, lang =
   }
 
   function renderPicker() {
-    const pad = (n) => String(n).padStart(2, '0');
     const displayHourStr = pad(selectedHours12);
     const displayMinStr = pad(selectedMinutes);
 
@@ -326,15 +327,15 @@ export function showTimePickerModal({ currentTime = new Date(), onSelect, lang =
         ${isKn ? 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ' : 'Select Time'}
       </h3>
 
-      <!-- Header with Digits & AM/PM -->
+      <!-- Header with Editable Inputs & AM/PM -->
       <div class="timepicker-m3-header">
         <div class="timepicker-m3-inputs">
           <div id="tp-box-hours" class="timepicker-m3-box ${activeMode === 'hours' ? 'active' : ''}">
-            ${displayHourStr}
+            <input type="text" id="tp-input-hours" class="timepicker-m3-input" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${displayHourStr}" aria-label="Hour">
           </div>
           <div class="timepicker-m3-colon">:</div>
           <div id="tp-box-mins" class="timepicker-m3-box ${activeMode === 'minutes' ? 'active' : ''}">
-            ${displayMinStr}
+            <input type="text" id="tp-input-mins" class="timepicker-m3-input" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${displayMinStr}" aria-label="Minute">
           </div>
         </div>
 
@@ -361,65 +362,80 @@ export function showTimePickerModal({ currentTime = new Date(), onSelect, lang =
       </div>
     `;
 
-    // Render Numbers on Dial
+    const hourBox = card.querySelector('#tp-box-hours');
+    const minBox = card.querySelector('#tp-box-mins');
+    const hourInput = card.querySelector('#tp-input-hours');
+    const minInput = card.querySelector('#tp-input-mins');
     const numContainer = card.querySelector('#tp-clock-numbers');
     const hand = card.querySelector('#tp-clock-hand');
-    const dialRadius = 88; // px from center
+    const dialEl = card.querySelector('#tp-clock-dial');
+    const dialRadius = 88;
 
-    if (activeMode === 'hours') {
-      const angle = (selectedHours12 % 12) * 30 - 90;
+    function updateVisuals(skipActiveInput = false) {
+      hourBox.classList.toggle('active', activeMode === 'hours');
+      minBox.classList.toggle('active', activeMode === 'minutes');
+
+      if (!skipActiveInput || document.activeElement !== hourInput) {
+        hourInput.value = pad(selectedHours12);
+      }
+      if (!skipActiveInput || document.activeElement !== minInput) {
+        minInput.value = pad(selectedMinutes);
+      }
+
+      const angle = activeMode === 'hours'
+        ? (selectedHours12 % 12) * 30 - 90
+        : selectedMinutes * 6 - 90;
+
       hand.style.width = `${dialRadius}px`;
       hand.style.transform = `rotate(${angle}deg)`;
 
-      for (let h = 1; h <= 12; h++) {
-        const rad = ((h * 30 - 90) * Math.PI) / 180;
-        const x = 115 + dialRadius * Math.cos(rad);
-        const y = 115 + dialRadius * Math.sin(rad);
-
-        const numEl = document.createElement('div');
-        numEl.className = `timepicker-m3-num ${h === selectedHours12 ? 'selected' : ''}`;
-        numEl.style.left = `${x}px`;
-        numEl.style.top = `${y}px`;
-        numEl.textContent = String(h);
-
-        numEl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectedHours12 = h;
-          activeMode = 'minutes';
-          renderPicker();
-        });
-
-        numContainer.appendChild(numEl);
-      }
-    } else {
-      const angle = selectedMinutes * 6 - 90;
-      hand.style.width = `${dialRadius}px`;
-      hand.style.transform = `rotate(${angle}deg)`;
-
-      for (let m = 0; m < 60; m += 5) {
-        const rad = ((m * 6 - 90) * Math.PI) / 180;
-        const x = 115 + dialRadius * Math.cos(rad);
-        const y = 115 + dialRadius * Math.sin(rad);
-
-        const numEl = document.createElement('div');
-        numEl.className = `timepicker-m3-num ${m === selectedMinutes ? 'selected' : ''}`;
-        numEl.style.left = `${x}px`;
-        numEl.style.top = `${y}px`;
-        numEl.textContent = pad(m);
-
-        numEl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectedMinutes = m;
-          renderPicker();
-        });
-
-        numContainer.appendChild(numEl);
-      }
+      numContainer.querySelectorAll('.timepicker-m3-num').forEach(el => {
+        const val = parseInt(el.getAttribute('data-val'), 10);
+        const isSel = activeMode === 'hours' ? val === selectedHours12 : val === selectedMinutes;
+        el.classList.toggle('selected', isSel);
+      });
     }
 
-    // Dial Click / Drag handler
-    const dialEl = card.querySelector('#tp-clock-dial');
-    function handleDialPointer(e) {
+    function renderDialNumbers() {
+      numContainer.innerHTML = '';
+      if (activeMode === 'hours') {
+        for (let h = 1; h <= 12; h++) {
+          const rad = ((h * 30 - 90) * Math.PI) / 180;
+          const x = 115 + dialRadius * Math.cos(rad);
+          const y = 115 + dialRadius * Math.sin(rad);
+
+          const numEl = document.createElement('div');
+          numEl.className = `timepicker-m3-num ${h === selectedHours12 ? 'selected' : ''}`;
+          numEl.setAttribute('data-val', h);
+          numEl.style.left = `${x}px`;
+          numEl.style.top = `${y}px`;
+          numEl.textContent = String(h);
+
+          numContainer.appendChild(numEl);
+        }
+      } else {
+        for (let m = 0; m < 60; m += 5) {
+          const rad = ((m * 6 - 90) * Math.PI) / 180;
+          const x = 115 + dialRadius * Math.cos(rad);
+          const y = 115 + dialRadius * Math.sin(rad);
+
+          const numEl = document.createElement('div');
+          numEl.className = `timepicker-m3-num ${m === selectedMinutes ? 'selected' : ''}`;
+          numEl.setAttribute('data-val', m);
+          numEl.style.left = `${x}px`;
+          numEl.style.top = `${y}px`;
+          numEl.textContent = pad(m);
+
+          numContainer.appendChild(numEl);
+        }
+      }
+      updateVisuals();
+    }
+
+    renderDialNumbers();
+
+    // Free Pointer Dragging on Clock Dial
+    function updateFromPointer(e) {
       const rect = dialEl.getBoundingClientRect();
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
@@ -440,31 +456,114 @@ export function showTimePickerModal({ currentTime = new Date(), onSelect, lang =
         if (val === 60) val = 0;
         selectedMinutes = val;
       }
-      renderPicker();
+      updateVisuals();
     }
 
-    dialEl.addEventListener('click', handleDialPointer);
-
-    // Box clicks
-    card.querySelector('#tp-box-hours').addEventListener('click', () => {
-      activeMode = 'hours';
-      renderPicker();
+    dialEl.addEventListener('pointerdown', (e) => {
+      isDraggingDial = true;
+      dialEl.setPointerCapture(e.pointerId);
+      updateFromPointer(e);
     });
 
-    card.querySelector('#tp-box-mins').addEventListener('click', () => {
-      activeMode = 'minutes';
-      renderPicker();
+    dialEl.addEventListener('pointermove', (e) => {
+      if (isDraggingDial) {
+        updateFromPointer(e);
+      }
+    });
+
+    const stopDialDrag = (e) => {
+      if (isDraggingDial) {
+        isDraggingDial = false;
+        try { dialEl.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (activeMode === 'hours') {
+          setTimeout(() => {
+            activeMode = 'minutes';
+            renderDialNumbers();
+          }, 150);
+        }
+      }
+    };
+
+    dialEl.addEventListener('pointerup', stopDialDrag);
+    dialEl.addEventListener('pointercancel', stopDialDrag);
+
+    // Editable Inputs handling
+    hourInput.addEventListener('focus', () => {
+      if (activeMode !== 'hours') {
+        activeMode = 'hours';
+        renderDialNumbers();
+      }
+      hourInput.select();
+    });
+
+    minInput.addEventListener('focus', () => {
+      if (activeMode !== 'minutes') {
+        activeMode = 'minutes';
+        renderDialNumbers();
+      }
+      minInput.select();
+    });
+
+    hourInput.addEventListener('input', () => {
+      let valStr = hourInput.value.replace(/\D/g, '');
+      if (valStr.length > 2) valStr = valStr.slice(-2);
+      hourInput.value = valStr;
+      if (valStr.length > 0) {
+        let num = parseInt(valStr, 10);
+        if (num > 12) num = 12;
+        if (num < 1 && valStr.length === 2) num = 12;
+        if (num >= 1 && num <= 12) {
+          selectedHours12 = num;
+          updateVisuals(true);
+        }
+        if (valStr.length === 2 || num >= 2 && valStr.length === 1 && parseInt(valStr, 10) > 1) {
+          if (valStr.length === 2) {
+            minInput.focus();
+            minInput.select();
+          }
+        }
+      }
+    });
+
+    minInput.addEventListener('input', () => {
+      let valStr = minInput.value.replace(/\D/g, '');
+      if (valStr.length > 2) valStr = valStr.slice(-2);
+      minInput.value = valStr;
+      if (valStr.length > 0) {
+        let num = parseInt(valStr, 10);
+        if (num > 59) num = 59;
+        selectedMinutes = num;
+        updateVisuals(true);
+      }
+    });
+
+    hourInput.addEventListener('blur', () => {
+      if (!hourInput.value || parseInt(hourInput.value, 10) < 1) {
+        selectedHours12 = 12;
+      }
+      hourInput.value = pad(selectedHours12);
+      updateVisuals();
+    });
+
+    minInput.addEventListener('blur', () => {
+      if (!minInput.value) {
+        selectedMinutes = 0;
+      }
+      minInput.value = pad(selectedMinutes);
+      updateVisuals();
     });
 
     // AM/PM clicks
     card.querySelector('#tp-btn-am').addEventListener('click', () => {
       isPm = false;
-      renderPicker();
+      card.querySelector('#tp-btn-am').classList.add('active');
+      card.querySelector('#tp-btn-pm').classList.remove('active');
     });
 
     card.querySelector('#tp-btn-pm').addEventListener('click', () => {
       isPm = true;
-      renderPicker();
+      card.querySelector('#tp-btn-pm').classList.add('active');
+      card.querySelector('#tp-btn-am').classList.remove('active');
     });
 
     // Now button
@@ -474,7 +573,9 @@ export function showTimePickerModal({ currentTime = new Date(), onSelect, lang =
       selectedMinutes = now.getMinutes();
       isPm = h >= 12;
       selectedHours12 = h % 12 === 0 ? 12 : h % 12;
-      renderPicker();
+      card.querySelector('#tp-btn-am').classList.toggle('active', !isPm);
+      card.querySelector('#tp-btn-pm').classList.toggle('active', isPm);
+      updateVisuals();
     });
 
     // Cancel & OK

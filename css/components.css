@@ -676,12 +676,76 @@
   border: 2px solid transparent;
   user-select: none;
   transition: all 0.15s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.timepicker-m3-input {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 2.25rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  caret-color: var(--color-primary);
+  -moz-appearance: textfield;
+}
+
+.timepicker-m3-input::-webkit-outer-spin-button,
+.timepicker-m3-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .timepicker-m3-box.active {
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
   border-color: var(--color-primary);
+}
+
+/* Color Wheel & Swatches */
+.color-wheel-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 12px 0 8px 0;
+  width: 100%;
+}
+
+.color-wheel-canvas {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  box-shadow: var(--elevation-2);
+}
+
+.default-theme-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: #2E6C38;
+  border: 1px solid var(--color-outline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, border 0.15s ease;
+  flex-shrink: 0;
+}
+
+.default-theme-circle.selected {
+  border: 3px solid #BA1A1A;
+  transform: scale(1.08);
 }
 
 .timepicker-m3-colon {
