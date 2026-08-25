@@ -39,12 +39,25 @@ export function renderTopAppBar({ title, showBack = false, onBack = null, action
     const actionsContainer = document.createElement('div');
     actionsContainer.className = 'top-app-bar-actions';
     actions.forEach(action => {
-      const btn = document.createElement('button');
-      btn.className = 'icon-btn';
-      btn.setAttribute('aria-label', action.label || '');
-      btn.innerHTML = action.iconSvg;
-      btn.addEventListener('click', action.onClick);
-      actionsContainer.appendChild(btn);
+      if (action.href) {
+        const link = document.createElement('a');
+        link.className = action.className || 'icon-btn';
+        link.setAttribute('aria-label', action.label || '');
+        link.setAttribute('title', action.label || '');
+        link.href = action.href;
+        link.target = action.target || '_blank';
+        link.rel = 'noopener noreferrer';
+        link.innerHTML = action.iconSvg || action.html || '';
+        actionsContainer.appendChild(link);
+      } else {
+        const btn = document.createElement('button');
+        btn.className = action.className || 'icon-btn';
+        btn.setAttribute('aria-label', action.label || '');
+        btn.setAttribute('title', action.label || '');
+        btn.innerHTML = action.iconSvg || action.html || '';
+        if (action.onClick) btn.addEventListener('click', action.onClick);
+        actionsContainer.appendChild(btn);
+      }
     });
     header.appendChild(actionsContainer);
   }

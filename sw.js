@@ -1,10 +1,11 @@
-const CACHE_NAME = 'horajnana-v21';
+const CACHE_NAME = 'horajnana-v23';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './apple-touch-icon.png',
   './favicon.ico',
+  './assets/google-play-badge.png',
   './css/theme.css',
   './css/base.css',
   './css/components.css',

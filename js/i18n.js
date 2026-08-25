@@ -106,6 +106,7 @@ const UI_TRANSLATIONS = {
   "System": "ಸಿಸ್ಟಂ",
   "App Colour Palette": "ಅಪ್ಲಿಕೇಶನ್ ಬಣ್ಣ",
   "Reset to Default Colour": "ಡೀಫಾಲ್ಟ್ ಬಣ್ಣಕ್ಕೆ ಮರುಹೊಂದಿಸಿ",
+  "Get it on Play Store": "ಪ್ಲೇ ಸ್ಟೋರ್‌ನಲ್ಲಿ ಪಡೆಯಿರಿ",
   "Dasha Levels": "ದಶಾ ಮಟ್ಟಗಳು",
   "Kundali Chart Style": "ಕುಂಡಲಿ ಚಾರ್ಟ್ ಶೈಲಿ",
   "Change Location": "ಸ್ಥಳವನ್ನು ಬದಲಾಯಿಸಿ",

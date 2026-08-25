@@ -46,6 +46,33 @@
   gap: 4px;
 }
 
+.play-store-badge-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.play-store-badge-btn:hover {
+  transform: scale(1.03);
+  opacity: 0.95;
+}
+
+.play-store-badge-btn:active {
+  transform: scale(0.97);
+}
+
+.play-store-badge-img {
+  height: 34px;
+  width: auto;
+  display: block;
+  border-radius: 6px;
+}
+
 /* Icon Buttons */
 .icon-btn {
   background: transparent;
@@ -61,6 +88,7 @@
   outline: none;
   transition: background-color 0.2s ease;
   user-select: none;
+  text-decoration: none;
 }
 
 .icon-btn:hover, .icon-btn:active {
