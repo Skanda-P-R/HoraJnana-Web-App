@@ -1,4 +1,5 @@
 import { api, formatCoord } from './api.js';
+import { state } from './state.js';
 
 export function createEmptyPanchangaState() {
   return {
@@ -55,6 +56,18 @@ function getEnd(obj) {
   if (!obj || typeof obj !== 'object') return '';
   const endsAt = obj.ends_at || '';
   if (!endsAt) return '';
+
+  try {
+    const iso = String(endsAt).trim().replace(' ', 'T');
+    const d = new Date(iso);
+    if (!isNaN(d.getTime())) {
+      const datePart = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      const hours = String(d.getHours()).padStart(2, '0');
+      const minutes = String(d.getMinutes()).padStart(2, '0');
+      return `${datePart}, ${hours}:${minutes}`;
+    }
+  } catch (_) {}
+
   const timePart = endsAt.split('T')[1] || endsAt.split(' ')[1] || endsAt;
   return timePart.slice(0, 5);
 }
@@ -186,7 +199,8 @@ export const repository = {
       lat: locationName ? null : formatCoord(lat || 12.9716),
       lon: locationName ? null : formatCoord(lon || 77.5946),
       location: locationName || null,
-      lang: apiLang
+      lang: apiLang,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
 
     const all = await api.getAll(params);
@@ -200,7 +214,8 @@ export const repository = {
       lon: locationName ? null : formatCoord(lon || 77.5946),
       location: locationName || null,
       date,
-      lang: apiLang
+      lang: apiLang,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
     const data = await api.getPanchanga(params);
     return mergeToState({ panchanga: data });
@@ -214,7 +229,8 @@ export const repository = {
       location: locationName || null,
       date,
       time,
-      lang: apiLang
+      lang: apiLang,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
     const data = await api.getHora(params);
     return mergeToState({ hora: data });
@@ -227,7 +243,8 @@ export const repository = {
       lon: locationName ? null : formatCoord(lon || 77.5946),
       location: locationName || null,
       date,
-      lang: apiLang
+      lang: apiLang,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
     const [day, panchanga] = await Promise.all([
       api.getDay(params).catch(() => null),
@@ -243,7 +260,8 @@ export const repository = {
       lon: locationName ? null : formatCoord(lon || 77.5946),
       location: locationName || null,
       date,
-      lang: apiLang
+      lang: apiLang,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
     const data = await api.getMuhurta(params);
     return mergeToState({ muhurta: data });
@@ -259,7 +277,8 @@ export const repository = {
       time,
       lang: apiLang,
       depth,
-      chart_style: chartStyle
+      chart_style: chartStyle,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
 
     const [dasha, svg, kundali] = await Promise.all([
@@ -282,7 +301,8 @@ export const repository = {
       name: name || null,
       lang: apiLang,
       depth,
-      chart_style: chartStyle
+      chart_style: chartStyle,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
 
     const [dasha, svg, kundali] = await Promise.all([
@@ -303,7 +323,8 @@ export const repository = {
       date,
       time,
       lang: apiLang,
-      chart_style: chartStyle
+      chart_style: chartStyle,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
     return await api.getKundaliSvg(params);
   },
@@ -318,7 +339,8 @@ export const repository = {
       time,
       name: name || null,
       lang: apiLang,
-      chart_style: chartStyle
+      chart_style: chartStyle,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
     return await api.getBirthKundaliSvg(params);
   },
@@ -338,7 +360,8 @@ export const repository = {
         tob: bride.tob.length === 5 ? `${bride.tob}:00` : bride.tob,
         pob: bride.pob
       },
-      lang: apiLang
+      lang: apiLang,
+      ayanamsa: state.state.ayanamsa || 'lahiri'
     };
 
     return await api.matchMaking(requestBody);

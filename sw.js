@@ -1,4 +1,4 @@
-const CACHE_NAME = 'horajnana-v23';
+const CACHE_NAME = 'horajnana-v24';
 const STATIC_ASSETS = [
   './',
   './index.html',

@@ -477,6 +477,47 @@ export function renderTransitScreen(container) {
         previewDiv.innerHTML = `<p class="body-medium text-muted">No SVG chart available</p>`;
       }
       tabContentContainer.appendChild(previewDiv);
+
+      const planets = loadedData.kundali?.planets || [];
+      if (planets.length > 0) {
+        const planetsWrapper = document.createElement('div');
+        planetsWrapper.style.display = 'flex';
+        planetsWrapper.style.flexDirection = 'column';
+        planetsWrapper.style.gap = '12px';
+        planetsWrapper.style.marginTop = '16px';
+        planetsWrapper.style.width = '100%';
+
+        planets.forEach(planet => {
+          const card = document.createElement('div');
+          card.className = 'card section-card';
+          const planetName = planet.planet || '';
+          const rasiName = planet.rasi || planet.rasi_name || '--';
+          const deg = planet.degree_in_rasi ?? planet.degreeInRasi;
+          const isRetro = planet.retrograde === true;
+
+          card.innerHTML = `
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">
+              ${t(planetName, currentLang) || escapeHtml(planetName)}
+            </div>
+            <div class="detail-row">
+              <span class="body-medium">${t('Rashi', currentLang)}:</span>
+              <span class="detail-row-val">${t(rasiName, currentLang) || escapeHtml(rasiName)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="body-medium">${t('Degree', currentLang)}:</span>
+              <span class="detail-row-val">${formatDegrees(deg)}</span>
+            </div>
+            ${isRetro ? `
+              <div class="detail-row">
+                <span class="body-medium">${t('Retrograde', currentLang)}:</span>
+                <span class="detail-row-val">${t('Yes', currentLang)}</span>
+              </div>
+            ` : ''}
+          `;
+          planetsWrapper.appendChild(card);
+        });
+        tabContentContainer.appendChild(planetsWrapper);
+      }
     } else if (activeTab === 2) {
       // Dasha Tab (Hierarchical Drill-Down matching Android DashaPeriodItem)
       renderDashaTimeline(loadedData.dasha || {});

@@ -1,4 +1,4 @@
-import { DEFAULT_THEME, DEFAULT_THEME_MODE, DEFAULT_LANG, DEFAULT_CHART_STYLE, DEFAULT_DASHA_LEVEL } from './config.js';
+import { DEFAULT_THEME, DEFAULT_THEME_MODE, DEFAULT_LANG, DEFAULT_CHART_STYLE, DEFAULT_DASHA_LEVEL, DEFAULT_AYANAMSA } from './config.js';
 
 class StateManager {
   constructor() {
@@ -34,6 +34,7 @@ class StateManager {
       lang: localStorage.getItem('hora_lang') || DEFAULT_LANG,
       dashaLevel: parseInt(localStorage.getItem('hora_dasha_level') || DEFAULT_DASHA_LEVEL, 10),
       chartStyle: localStorage.getItem('hora_chart_style') || DEFAULT_CHART_STYLE,
+      ayanamsa: localStorage.getItem('hora_ayanamsa') || DEFAULT_AYANAMSA,
       locationMode: localStorage.getItem('hora_location_mode') || 'gps',
       locationName: localStorage.getItem('hora_location_name') || null,
       lat: latStr ? parseFloat(latStr) : null,
@@ -188,6 +189,12 @@ class StateManager {
   setChartStyle(style) {
     this.state.chartStyle = style;
     localStorage.setItem('hora_chart_style', style);
+    this.notify();
+  }
+
+  setAyanamsa(ayanamsa) {
+    this.state.ayanamsa = ayanamsa;
+    localStorage.setItem('hora_ayanamsa', ayanamsa);
     this.notify();
   }
 

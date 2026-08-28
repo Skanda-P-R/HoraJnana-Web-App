@@ -11,6 +11,7 @@ export function renderSettingsScreen(container) {
   const currentTheme = state.state.theme;
   const currentThemeMode = state.state.themeMode;
   const currentChartStyle = state.state.chartStyle;
+  const currentAyanamsa = state.state.ayanamsa || 'lahiri';
 
   const screen = document.createElement('div');
   screen.className = 'screen-container';
@@ -113,6 +114,29 @@ export function renderSettingsScreen(container) {
       <!-- Interactive RGB Color Wheel -->
       <div class="color-wheel-container">
         <canvas id="color-wheel-canvas" class="color-wheel-canvas" width="180" height="180"></canvas>
+      </div>
+    </div>
+
+    <!-- Ayanamsa Section -->
+    <div class="col" style="gap: 8px;">
+      <h4 class="title-medium">${t('Ayanamsa', currentLang)}</h4>
+      <div class="col" style="gap: 8px;">
+        <div class="row" style="gap: 8px;">
+          <div class="selectable-tile flex-1 ${currentAyanamsa === 'lahiri' ? 'selected' : ''}" data-ayanamsa="lahiri" style="padding: 12px 8px; justify-content: center;">
+            <span class="label-medium ${currentAyanamsa === 'lahiri' ? 'font-bold' : ''}">${t('Lahiri', currentLang)}</span>
+          </div>
+          <div class="selectable-tile flex-1 ${currentAyanamsa === 'raman' ? 'selected' : ''}" data-ayanamsa="raman" style="padding: 12px 8px; justify-content: center;">
+            <span class="label-medium ${currentAyanamsa === 'raman' ? 'font-bold' : ''}">${t('Raman', currentLang)}</span>
+          </div>
+        </div>
+        <div class="row" style="gap: 8px;">
+          <div class="selectable-tile flex-1 ${currentAyanamsa === 'krishnamurti' ? 'selected' : ''}" data-ayanamsa="krishnamurti" style="padding: 12px 8px; justify-content: center;">
+            <span class="label-medium ${currentAyanamsa === 'krishnamurti' ? 'font-bold' : ''}">${t('Krishnamurti', currentLang)}</span>
+          </div>
+          <div class="selectable-tile flex-1 ${currentAyanamsa === 'fagan_bradley' ? 'selected' : ''}" data-ayanamsa="fagan_bradley" style="padding: 12px 8px; justify-content: center;">
+            <span class="label-medium ${currentAyanamsa === 'fagan_bradley' ? 'font-bold' : ''}">${t('Fagan Bradley', currentLang)}</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -251,6 +275,17 @@ export function renderSettingsScreen(container) {
       window.scrollTo(0, scrollPos);
     });
   }
+
+  // Ayanamsa clicks
+  content.querySelectorAll('.selectable-tile[data-ayanamsa]').forEach(tile => {
+    tile.addEventListener('click', () => {
+      const scrollPos = window.scrollY;
+      const ayanamsa = tile.getAttribute('data-ayanamsa');
+      state.setAyanamsa(ayanamsa);
+      renderSettingsScreen(container);
+      window.scrollTo(0, scrollPos);
+    });
+  });
 
   // Chart Style clicks
   content.querySelectorAll('.selectable-tile[data-style]').forEach(tile => {
