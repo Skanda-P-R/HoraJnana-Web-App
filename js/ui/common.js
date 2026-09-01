@@ -39,7 +39,9 @@ export function renderTopAppBar({ title, showBack = false, onBack = null, action
     const actionsContainer = document.createElement('div');
     actionsContainer.className = 'top-app-bar-actions';
     actions.forEach(action => {
-      if (action.href) {
+      if (action.element) {
+        actionsContainer.appendChild(action.element);
+      } else if (action.href) {
         const link = document.createElement('a');
         link.className = action.className || 'icon-btn';
         link.setAttribute('aria-label', action.label || '');

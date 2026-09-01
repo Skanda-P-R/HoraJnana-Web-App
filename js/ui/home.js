@@ -11,6 +11,22 @@ export function renderHomeScreen(container) {
   const screen = document.createElement('div');
   screen.className = 'screen-container';
 
+  // Store Badges Column (Add to iOS on top, Google Play below)
+  const badgeColumn = document.createElement('div');
+  badgeColumn.className = 'top-bar-badge-column';
+  badgeColumn.innerHTML = `
+    <button class="ios-install-badge-btn" aria-label="Add to iOS" title="Add to iOS">
+      <img src="assets/apple-logo.png" alt="Apple" class="ios-apple-icon-img">
+      <span class="ios-install-badge-text">Add to iOS</span>
+    </button>
+    <a href="https://play.google.com/store/apps/details?id=com.hora.jnana" target="_blank" rel="noopener noreferrer" class="play-store-badge-btn" aria-label="Get it on Google Play" title="Get it on Google Play">
+      <img src="assets/google-play-badge.png" alt="Get it on Google Play" class="play-store-badge-img">
+    </a>
+  `;
+  badgeColumn.querySelector('.ios-install-badge-btn').addEventListener('click', () => {
+    showIosInstallModal({ lang: currentLang });
+  });
+
   // Top App Bar
   const topBar = renderTopAppBar({
     title: t('HoraJnana', currentLang),
@@ -18,21 +34,7 @@ export function renderHomeScreen(container) {
     showAppIcon: true,
     actions: [
       {
-        label: t('Add to iOS', currentLang) || 'Add to iOS',
-        className: 'ios-install-badge-btn',
-        html: `
-          <img src="assets/apple-logo.png" alt="Apple" class="ios-apple-icon-img">
-          <span class="ios-install-badge-text">${t('Add to iOS', currentLang) || 'Add to iOS'}</span>
-        `,
-        onClick: () => {
-          showIosInstallModal({ lang: currentLang });
-        }
-      },
-      {
-        label: t('Get it on Play Store', currentLang) || 'Get it on Play Store',
-        href: 'https://play.google.com/store/apps/details?id=com.hora.jnana',
-        className: 'play-store-badge-btn',
-        html: `<img src="assets/google-play-badge.png" alt="Get it on Google Play" class="play-store-badge-img">`
+        element: badgeColumn
       },
       {
         label: t('Settings', currentLang),
