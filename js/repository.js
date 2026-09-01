@@ -15,8 +15,10 @@ export function createEmptyPanchangaState() {
     nakshatraEnds: "",
     yoga: "--",
     yogaEnds: "",
+    yogaList: [],
     karana: "--",
     karanaEnds: "",
+    karanaList: [],
     vara: "--",
     varaEnds: "",
     samvatsara: "--",
@@ -52,11 +54,8 @@ export function createEmptyPanchangaState() {
   };
 }
 
-function getEnd(obj) {
-  if (!obj || typeof obj !== 'object') return '';
-  const endsAt = obj.ends_at || '';
+function formatEnd(endsAt) {
   if (!endsAt) return '';
-
   try {
     const iso = String(endsAt).trim().replace(' ', 'T');
     const d = new Date(iso);
@@ -70,6 +69,27 @@ function getEnd(obj) {
 
   const timePart = endsAt.split('T')[1] || endsAt.split(' ')[1] || endsAt;
   return timePart.slice(0, 5);
+}
+
+function getEnd(obj) {
+  if (!obj || typeof obj !== 'object') return '';
+  const endsAt = obj.ends_at || '';
+  return formatEnd(endsAt);
+}
+
+function getAllSubLimbs(obj) {
+  if (!obj || typeof obj !== 'object') return [];
+  const allList = Array.isArray(obj.all) ? obj.all : [];
+  return allList.map(item => {
+    if (!item || typeof item !== 'object') return null;
+    const name = item.name || '';
+    if (!name) return null;
+    const endsAt = item.ends_at || '';
+    return {
+      name,
+      endsAt: formatEnd(endsAt)
+    };
+  }).filter(Boolean);
 }
 
 function parseTimestamp(ts) {
@@ -106,7 +126,9 @@ export function mergeToState({ all = null, panchanga = null, muhurta = null, day
   state.tithiEnds = getEnd(pd.tithi);
   state.nakshatraEnds = getEnd(pd.nakshatra);
   state.yogaEnds = getEnd(pd.yoga);
+  state.yogaList = getAllSubLimbs(pd.yoga);
   state.karanaEnds = getEnd(pd.karana);
+  state.karanaList = getAllSubLimbs(pd.karana);
 
   state.moonRasi = moon.rasi || "--";
   state.sunRasi = sun.rasi || "--";

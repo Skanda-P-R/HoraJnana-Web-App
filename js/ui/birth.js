@@ -3,7 +3,7 @@ import { state } from '../state.js';
 import { api } from '../api.js';
 import { repository, formatDecimalYears } from '../repository.js';
 import { t } from '../i18n.js';
-import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner, showSnackbar, showDatePickerModal, showTimePickerModal } from './common.js';
+import { renderTopAppBar, formatDateToISO, formatTimeToHHMM, showChartStyleModal, renderSpinner, showSnackbar, showDatePickerModal, showTimePickerModal, showConfirmDialog } from './common.js';
 import { showSavedKundalisModal } from './components/vault.js';
 
 // In-memory locations cache so /locations is only called ONCE
@@ -49,6 +49,7 @@ export function renderBirthScreen(container) {
   let localChartStyle = state.state.chartStyle;
   let showChart = false;
   let activeTab = 0; // 0: Info, 1: Kundali, 2: Dasha, 3: Karakas
+  let userDecidedSave = false;
 
   // Dasha drill-down state
   let selectedL1 = null;
@@ -296,13 +297,54 @@ export function renderBirthScreen(container) {
     showSnackbar(t('Saved!', currentLang));
   }
 
+  function isCurrentDetailsSaved() {
+    if (userDecidedSave) return true;
+    if (!selectedDate || !selectedTime) return true;
+    const dateStr = formatDateToISO(selectedDate);
+    const timeStr = formatTimeToHHMM(selectedTime);
+    const name = nameInput.trim() || 'Kundali';
+    const pob = selectedLocName || '';
+
+    const savedList = state.getSavedKundalis() || [];
+    return savedList.some(p =>
+      (p.name || '').trim().toLowerCase() === name.toLowerCase() &&
+      p.dob === dateStr &&
+      (p.tob || '').slice(0, 5) === timeStr.slice(0, 5) &&
+      (p.pob || '').trim().toLowerCase() === pob.toLowerCase()
+    );
+  }
+
+  function confirmSaveIfUnsaved(onProceed) {
+    if (!isCurrentDetailsSaved()) {
+      showConfirmDialog({
+        title: t('Save Kundali', currentLang) || 'Save Kundali',
+        message: t('Do you want to save this Kundali?', currentLang) || 'Do you want to save this Kundali?',
+        confirmText: t('Yes', currentLang) || 'Yes',
+        cancelText: t('No', currentLang) || 'No',
+        onConfirm: () => {
+          userDecidedSave = true;
+          handleSaveToVault();
+          if (onProceed) onProceed(true);
+        },
+        onCancel: () => {
+          userDecidedSave = true;
+          if (onProceed) onProceed(true);
+        }
+      });
+      return;
+    }
+    if (onProceed) onProceed(true);
+  }
+
   function renderChartResult() {
     const topBar = renderTopAppBar({
       title: t('Birth Kundali', currentLang),
       showBack: true,
       onBack: () => {
-        showChart = false;
-        renderView();
+        confirmSaveIfUnsaved(() => {
+          showChart = false;
+          renderView();
+        });
       },
       actions: [
         {
@@ -570,6 +612,21 @@ export function renderBirthScreen(container) {
             </div>
           ` : ''}
 
+          <!-- Pancha Pakshi Card -->
+          ${(kundali.pancha_pakshi || kundali.panchaPakshi) ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Pancha Pakshi', currentLang)}</div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Bird', currentLang)}:</span>
+                <span class="detail-row-val">${t((kundali.pancha_pakshi || kundali.panchaPakshi).bird, currentLang) || escapeHtml((kundali.pancha_pakshi || kundali.panchaPakshi).bird || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Element', currentLang)}:</span>
+                <span class="detail-row-val">${t((kundali.pancha_pakshi || kundali.panchaPakshi).element, currentLang) || escapeHtml((kundali.pancha_pakshi || kundali.panchaPakshi).element || '--')}</span>
+              </div>
+            </div>
+          ` : ''}
+
           <!-- Panchanga Details Card (At the last in Info tab) -->
           ${panchanga ? `
             <div class="card section-card">
@@ -631,14 +688,36 @@ export function renderBirthScreen(container) {
       }
       container.appendChild(previewDiv);
 
+      const lagna = loadedData.kundali?.lagna;
       const planets = loadedData.kundali?.planets || [];
-      if (planets.length > 0) {
+      if (lagna || planets.length > 0) {
         const planetsWrapper = document.createElement('div');
         planetsWrapper.style.display = 'flex';
         planetsWrapper.style.flexDirection = 'column';
         planetsWrapper.style.gap = '12px';
         planetsWrapper.style.marginTop = '16px';
         planetsWrapper.style.width = '100%';
+
+        if (lagna) {
+          const lagnaCard = document.createElement('div');
+          lagnaCard.className = 'card section-card';
+          const rasiName = lagna.rasi || lagna.rasi_name || '--';
+          const deg = lagna.degree_in_rasi ?? lagna.degreeInRasi;
+          lagnaCard.innerHTML = `
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">
+              ${t('Lagna', currentLang)}
+            </div>
+            <div class="detail-row">
+              <span class="body-medium">${t('Rashi', currentLang)}:</span>
+              <span class="detail-row-val">${t(rasiName, currentLang) || escapeHtml(rasiName)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="body-medium">${t('Degree', currentLang)}:</span>
+              <span class="detail-row-val">${formatDegrees(deg)}</span>
+            </div>
+          `;
+          planetsWrapper.appendChild(lagnaCard);
+        }
 
         planets.forEach(planet => {
           const card = document.createElement('div');
@@ -680,8 +759,32 @@ export function renderBirthScreen(container) {
     }
   }
 
+  function isDashaActive(period, targetTimeMillis, activeDasha) {
+    const parseMillis = (ts) => {
+      if (!ts) return 0;
+      const iso = String(ts).trim().replace(' ', 'T');
+      const time = new Date(iso).getTime();
+      return isNaN(time) ? 0 : time;
+    };
+
+    const start = parseMillis(period.start);
+    const end = parseMillis(period.end);
+
+    const matchesTime = targetTimeMillis > 0 && start > 0 && end > 0 && (targetTimeMillis >= start && targetTimeMillis < end);
+    const matchesLord = period.level === 1 ? (activeDasha?.mahadasha && activeDasha.mahadasha.toLowerCase() === (period.lord || '').toLowerCase())
+      : period.level === 2 ? (activeDasha?.antardasha && activeDasha.antardasha.toLowerCase() === (period.lord || '').toLowerCase())
+      : period.level === 3 ? (activeDasha?.pratyantardasha && activeDasha.pratyantardasha.toLowerCase() === (period.lord || '').toLowerCase())
+      : false;
+
+    return (targetTimeMillis > 0 && start > 0 && end > 0) ? matchesTime : !!matchesLord;
+  }
+
   function renderDashaTimeline(container, dashaData) {
     const timeline = dashaData.timeline || [];
+    const activeDasha = dashaData.active_dasha || dashaData.activeDasha;
+    // For Birth Kundali, active dasha is determined by CURRENT REAL TIME
+    const targetTimeMillis = Date.now();
+
     const wrapper = document.createElement('div');
     wrapper.style.display = 'flex';
     wrapper.style.flexDirection = 'column';
@@ -691,8 +794,8 @@ export function renderBirthScreen(container) {
       const breadcrumbs = document.createElement('div');
       breadcrumbs.className = 'dasha-breadcrumbs card-primary-container';
       breadcrumbs.innerHTML = `
-        <span class="dasha-crumb-clickable l1-crumb">L1: ${escapeHtml(selectedL1.lord)}</span>
-        ${selectedL2 ? `<span class="dasha-crumb-separator">&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${escapeHtml(selectedL2.lord)}</span>` : ''}
+        <span class="dasha-crumb-clickable l1-crumb">L1: ${escapeHtml(t(selectedL1.lord, currentLang) || selectedL1.lord)}</span>
+        ${selectedL2 ? `<span class="dasha-crumb-separator">&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${escapeHtml(t(selectedL2.lord, currentLang) || selectedL2.lord)}</span>` : ''}
       `;
       breadcrumbs.querySelector('.l1-crumb').addEventListener('click', () => {
         selectedL1 = null;
@@ -714,17 +817,30 @@ export function renderBirthScreen(container) {
     currentList.forEach(period => {
       const startFormatted = formatToDDMMYYYY(period.start);
       const endFormatted = formatToDDMMYYYY(period.end);
+      const isActive = isDashaActive(period, targetTimeMillis, activeDasha);
 
       const itemCard = document.createElement('div');
-      itemCard.className = `card card-surface-variant dasha-period-card ${canClick && period.sub_periods && period.sub_periods.length > 0 ? 'card-clickable' : ''}`;
+      itemCard.className = `card ${isActive ? 'card-primary-container' : 'card-surface-variant'} dasha-period-card ${canClick && period.sub_periods && period.sub_periods.length > 0 ? 'card-clickable' : ''}`;
+      if (isActive) {
+        itemCard.style.border = '2px solid var(--color-primary)';
+      }
 
       itemCard.innerHTML = `
         <div class="dasha-period-info">
-          <div class="dasha-period-title">${escapeHtml(period.lord)}</div>
-          <div class="dasha-period-dates">${startFormatted} to ${endFormatted}</div>
+          <div class="row" style="align-items: center; gap: 8px;">
+            <div class="dasha-period-title" style="color: ${isActive ? 'var(--color-primary)' : 'var(--color-primary)'}; font-weight: 700;">
+              ${t(period.lord, currentLang) || escapeHtml(period.lord)}
+            </div>
+            ${isActive ? `
+              <span class="badge" style="background-color: var(--color-primary); color: var(--color-on-primary); font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 4px;">
+                ${t('Active', currentLang)}
+              </span>
+            ` : ''}
+          </div>
+          <div class="dasha-period-dates" style="margin-top: 2px;">${startFormatted} to ${endFormatted}</div>
         </div>
         ${canClick && period.sub_periods && period.sub_periods.length > 0 ? `
-          <div class="dasha-period-arrow">
+          <div class="dasha-period-arrow" style="color: var(--color-primary);">
             <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: currentColor;">
               <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
             </svg>
@@ -803,7 +919,15 @@ export function renderBirthScreen(container) {
     container.appendChild(wrapper);
   }
 
+  router.setBeforeLeaveGuard((proceed) => {
+    confirmSaveIfUnsaved(proceed);
+  });
+
   renderView();
+
+  return () => {
+    router.clearBeforeLeaveGuard();
+  };
 }
 
 function escapeHtml(str) {

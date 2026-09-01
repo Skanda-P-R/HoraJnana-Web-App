@@ -105,7 +105,7 @@ export function showModal({ title = '', content, showActions = false, confirmTex
     const titleEl = document.createElement('h3');
     titleEl.className = 'title-large';
     titleEl.style.marginBottom = '12px';
-    titleEl.textContent = title;
+    titleEl.innerHTML = title;
     card.appendChild(titleEl);
   }
 
@@ -140,7 +140,7 @@ export function showModal({ title = '', content, showActions = false, confirmTex
   };
 }
 
-export function showConfirmDialog({ title, text, message, confirmText = 'OK', cancelText = 'Cancel', onConfirm, isDanger = false }) {
+export function showConfirmDialog({ title, text, message, confirmText = 'OK', cancelText = 'Cancel', onConfirm, onCancel, isDanger = false }) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
 
@@ -165,7 +165,10 @@ export function showConfirmDialog({ title, text, message, confirmText = 'OK', ca
     overlay.remove();
   };
 
-  card.querySelector('.cancel-btn').addEventListener('click', close);
+  card.querySelector('.cancel-btn').addEventListener('click', () => {
+    close();
+    if (onCancel) onCancel();
+  });
   card.querySelector('.confirm-btn').addEventListener('click', () => {
     close();
     if (onConfirm) onConfirm();

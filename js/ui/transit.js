@@ -315,9 +315,10 @@ export function renderTransitScreen(container) {
       // Info Tab (Matching Android InfoTab)
       const dasha = loadedData.dasha || {};
       const kundali = loadedData.kundali || {};
-      const yogi = kundali.yogi_avayogi;
+      const yogiAvayogi = kundali.yogi_avayogi;
       const atmakaraka = kundali.atmakaraka;
       const darakaraka = kundali.darakaraka;
+      const panchaPakshi = kundali.pancha_pakshi || kundali.panchaPakshi;
       const panchanga = kundali.panchanga;
 
       const moon = dasha.moon || {};
@@ -340,7 +341,7 @@ export function renderTransitScreen(container) {
             ${kundali.lagna ? `
               <div class="detail-row">
                 <span class="body-medium">${t('Lagna', currentLang)}:</span>
-                <span class="detail-row-val">${formatDegrees(kundali.lagna.degree_in_rasi)}</span>
+                <span class="detail-row-val">${formatDegrees(kundali.lagna.degree_in_rasi ?? kundali.lagna.degreeInRasi)}</span>
               </div>
             ` : ''}
           </div>
@@ -380,20 +381,20 @@ export function renderTransitScreen(container) {
           </div>
 
           <!-- Yogi and Avayogi Card -->
-          ${yogi ? `
+          ${yogiAvayogi ? `
             <div class="card section-card">
               <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Yogi and Aviyogi', currentLang)}</div>
               <div class="detail-row">
                 <span class="body-medium">${t('Yogi', currentLang)}:</span>
-                <span class="detail-row-val">${escapeHtml(yogi.yogi_planet || '--')}</span>
+                <span class="detail-row-val">${escapeHtml(yogiAvayogi.yogi_planet || '--')}</span>
               </div>
               <div class="detail-row">
                 <span class="body-medium">${t('Avayogi', currentLang)}:</span>
-                <span class="detail-row-val">${escapeHtml(yogi.avayogi_planet || '--')}</span>
+                <span class="detail-row-val">${escapeHtml(yogiAvayogi.avayogi_planet || '--')}</span>
               </div>
               <div class="detail-row">
                 <span class="body-medium">${t('Duplicate Yogi', currentLang)}:</span>
-                <span class="detail-row-val">${escapeHtml(yogi.duplicate_yogi || '--')}</span>
+                <span class="detail-row-val">${escapeHtml(yogiAvayogi.duplicate_yogi || '--')}</span>
               </div>
             </div>
           ` : ''}
@@ -414,6 +415,21 @@ export function renderTransitScreen(container) {
                   <span class="detail-row-val">${escapeHtml(darakaraka.planet || '--')}</span>
                 </div>
               ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Pancha Pakshi Card -->
+          ${panchaPakshi ? `
+            <div class="card section-card">
+              <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">${t('Pancha Pakshi', currentLang)}</div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Bird', currentLang)}:</span>
+                <span class="detail-row-val">${t(panchaPakshi.bird, currentLang) || escapeHtml(panchaPakshi.bird || '--')}</span>
+              </div>
+              <div class="detail-row">
+                <span class="body-medium">${t('Element', currentLang)}:</span>
+                <span class="detail-row-val">${t(panchaPakshi.element, currentLang) || escapeHtml(panchaPakshi.element || '--')}</span>
+              </div>
             </div>
           ` : ''}
 
@@ -478,14 +494,36 @@ export function renderTransitScreen(container) {
       }
       tabContentContainer.appendChild(previewDiv);
 
+      const lagna = loadedData.kundali?.lagna;
       const planets = loadedData.kundali?.planets || [];
-      if (planets.length > 0) {
+      if (lagna || planets.length > 0) {
         const planetsWrapper = document.createElement('div');
         planetsWrapper.style.display = 'flex';
         planetsWrapper.style.flexDirection = 'column';
         planetsWrapper.style.gap = '12px';
         planetsWrapper.style.marginTop = '16px';
         planetsWrapper.style.width = '100%';
+
+        if (lagna) {
+          const lagnaCard = document.createElement('div');
+          lagnaCard.className = 'card section-card';
+          const rasiName = lagna.rasi || lagna.rasi_name || '--';
+          const deg = lagna.degree_in_rasi ?? lagna.degreeInRasi;
+          lagnaCard.innerHTML = `
+            <div style="font-size: 1.125rem; font-weight: 700; color: var(--color-primary); margin-bottom: 8px;">
+              ${t('Lagna', currentLang)}
+            </div>
+            <div class="detail-row">
+              <span class="body-medium">${t('Rashi', currentLang)}:</span>
+              <span class="detail-row-val">${t(rasiName, currentLang) || escapeHtml(rasiName)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="body-medium">${t('Degree', currentLang)}:</span>
+              <span class="detail-row-val">${formatDegrees(deg)}</span>
+            </div>
+          `;
+          planetsWrapper.appendChild(lagnaCard);
+        }
 
         planets.forEach(planet => {
           const card = document.createElement('div');
@@ -527,8 +565,37 @@ export function renderTransitScreen(container) {
     }
   }
 
+  function isDashaActive(period, targetTimeMillis, activeDasha) {
+    const parseMillis = (ts) => {
+      if (!ts) return 0;
+      const iso = String(ts).trim().replace(' ', 'T');
+      const time = new Date(iso).getTime();
+      return isNaN(time) ? 0 : time;
+    };
+
+    const start = parseMillis(period.start);
+    const end = parseMillis(period.end);
+
+    const matchesTime = targetTimeMillis > 0 && start > 0 && end > 0 && (targetTimeMillis >= start && targetTimeMillis < end);
+    const matchesLord = period.level === 1 ? (activeDasha?.mahadasha && activeDasha.mahadasha.toLowerCase() === (period.lord || '').toLowerCase())
+      : period.level === 2 ? (activeDasha?.antardasha && activeDasha.antardasha.toLowerCase() === (period.lord || '').toLowerCase())
+      : period.level === 3 ? (activeDasha?.pratyantardasha && activeDasha.pratyantardasha.toLowerCase() === (period.lord || '').toLowerCase())
+      : false;
+
+    return (targetTimeMillis > 0 && start > 0 && end > 0) ? matchesTime : !!matchesLord;
+  }
+
   function renderDashaTimeline(dashaData) {
     const timeline = dashaData.timeline || [];
+    const activeDasha = dashaData.active_dasha || dashaData.activeDasha;
+    let targetTimeMillis = 0;
+    if (dashaData.datetime) {
+      targetTimeMillis = new Date(String(dashaData.datetime).trim().replace(' ', 'T')).getTime();
+    }
+    if (isNaN(targetTimeMillis) || targetTimeMillis <= 0) {
+      targetTimeMillis = new Date(`${selectedDate}T${selectedTime}:00`).getTime();
+    }
+
     const wrapper = document.createElement('div');
     wrapper.style.display = 'flex';
     wrapper.style.flexDirection = 'column';
@@ -539,8 +606,8 @@ export function renderTransitScreen(container) {
       const breadcrumbs = document.createElement('div');
       breadcrumbs.className = 'dasha-breadcrumbs card-primary-container';
       breadcrumbs.innerHTML = `
-        <span class="dasha-crumb-clickable l1-crumb">L1: ${escapeHtml(selectedL1.lord)}</span>
-        ${selectedL2 ? `<span class="dasha-crumb-separator">&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${escapeHtml(selectedL2.lord)}</span>` : ''}
+        <span class="dasha-crumb-clickable l1-crumb">L1: ${escapeHtml(t(selectedL1.lord, currentLang) || selectedL1.lord)}</span>
+        ${selectedL2 ? `<span class="dasha-crumb-separator">&gt;</span> <span class="dasha-crumb-clickable l2-crumb">L2: ${escapeHtml(t(selectedL2.lord, currentLang) || selectedL2.lord)}</span>` : ''}
       `;
       breadcrumbs.querySelector('.l1-crumb').addEventListener('click', () => {
         selectedL1 = null;
@@ -562,17 +629,30 @@ export function renderTransitScreen(container) {
     currentList.forEach(period => {
       const startFormatted = formatToDDMMYYYY(period.start);
       const endFormatted = formatToDDMMYYYY(period.end);
+      const isActive = isDashaActive(period, targetTimeMillis, activeDasha);
 
       const itemCard = document.createElement('div');
-      itemCard.className = `card card-surface-variant dasha-period-card ${canClick && period.sub_periods && period.sub_periods.length > 0 ? 'card-clickable' : ''}`;
+      itemCard.className = `card ${isActive ? 'card-primary-container' : 'card-surface-variant'} dasha-period-card ${canClick && period.sub_periods && period.sub_periods.length > 0 ? 'card-clickable' : ''}`;
+      if (isActive) {
+        itemCard.style.border = '2px solid var(--color-primary)';
+      }
 
       itemCard.innerHTML = `
         <div class="dasha-period-info">
-          <div class="dasha-period-title">${escapeHtml(period.lord)}</div>
-          <div class="dasha-period-dates">${startFormatted} to ${endFormatted}</div>
+          <div class="row" style="align-items: center; gap: 8px;">
+            <div class="dasha-period-title" style="color: ${isActive ? 'var(--color-primary)' : 'var(--color-primary)'}; font-weight: 700;">
+              ${t(period.lord, currentLang) || escapeHtml(period.lord)}
+            </div>
+            ${isActive ? `
+              <span class="badge" style="background-color: var(--color-primary); color: var(--color-on-primary); font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 4px;">
+                ${t('Active', currentLang)}
+              </span>
+            ` : ''}
+          </div>
+          <div class="dasha-period-dates" style="margin-top: 2px;">${startFormatted} to ${endFormatted}</div>
         </div>
         ${canClick && period.sub_periods && period.sub_periods.length > 0 ? `
-          <div class="dasha-period-arrow">
+          <div class="dasha-period-arrow" style="color: var(--color-primary);">
             <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: currentColor;">
               <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
             </svg>

@@ -252,6 +252,10 @@ class StateManager {
     }
   }
 
+  getSavedKundaliProfiles() {
+    return this.getSavedKundalis();
+  }
+
   saveKundaliProfile(profile) {
     const list = this.getSavedKundalis();
     const cleanName = (profile.name || '').trim().toLowerCase();

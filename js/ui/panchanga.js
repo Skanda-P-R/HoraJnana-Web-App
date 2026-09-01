@@ -78,19 +78,37 @@ export function renderPanchangaScreen(container) {
               </div>
             </div>
 
-            <div class="detail-row">
+            <div class="detail-row" style="align-items: flex-start;">
               <span class="body-medium">${t('Yoga', currentLang)}</span>
               <div class="detail-row-right">
-                <span class="detail-row-val">${data.yoga}</span>
-                ${data.yogaEnds ? `<span class="detail-row-ends">${t('Ends', currentLang)}: ${data.yogaEnds}</span>` : ''}
+                ${(data.yogaList && data.yogaList.length > 0) ? `
+                  ${data.yogaList.map((sub, idx) => `
+                    <div class="detail-row-sub-item" style="${idx > 0 ? 'margin-top: 6px;' : ''}">
+                      <span class="detail-row-val">${sub.name}</span>
+                      ${sub.endsAt ? `<div class="detail-row-ends">${t('Ends', currentLang)}: ${sub.endsAt}</div>` : ''}
+                    </div>
+                  `).join('')}
+                ` : `
+                  <span class="detail-row-val">${data.yoga}</span>
+                  ${data.yogaEnds ? `<span class="detail-row-ends">${t('Ends', currentLang)}: ${data.yogaEnds}</span>` : ''}
+                `}
               </div>
             </div>
 
-            <div class="detail-row">
+            <div class="detail-row" style="align-items: flex-start;">
               <span class="body-medium">${t('Karana', currentLang)}</span>
               <div class="detail-row-right">
-                <span class="detail-row-val">${data.karana}</span>
-                ${data.karanaEnds ? `<span class="detail-row-ends">${t('Ends', currentLang)}: ${data.karanaEnds}</span>` : ''}
+                ${(data.karanaList && data.karanaList.length > 0) ? `
+                  ${data.karanaList.map((sub, idx) => `
+                    <div class="detail-row-sub-item" style="${idx > 0 ? 'margin-top: 6px;' : ''}">
+                      <span class="detail-row-val">${sub.name}</span>
+                      ${sub.endsAt ? `<div class="detail-row-ends">${t('Ends', currentLang)}: ${sub.endsAt}</div>` : ''}
+                    </div>
+                  `).join('')}
+                ` : `
+                  <span class="detail-row-val">${data.karana}</span>
+                  ${data.karanaEnds ? `<span class="detail-row-ends">${t('Ends', currentLang)}: ${data.karanaEnds}</span>` : ''}
+                `}
               </div>
             </div>
 

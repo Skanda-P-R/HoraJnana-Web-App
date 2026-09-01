@@ -6,7 +6,9 @@ class Router {
     this.currentRoute = null;
     this.currentCleanUp = null;
     this.appContainer = null;
-    window.addEventListener('hashchange', () => this.handleRoute());
+    this.beforeLeaveGuard = null;
+    this._isBypassingGuard = false;
+    window.addEventListener('hashchange', (event) => this.handleRoute(event));
   }
 
   init(containerElement) {
@@ -18,8 +20,29 @@ class Router {
     this.routes[route] = renderFn;
   }
 
+  setBeforeLeaveGuard(guardFn) {
+    this.beforeLeaveGuard = guardFn;
+  }
+
+  clearBeforeLeaveGuard() {
+    this.beforeLeaveGuard = null;
+  }
+
   navigate(route) {
     const cleanRoute = route.startsWith('#') ? route : `#${route}`;
+    if (this.beforeLeaveGuard && !this._isBypassingGuard) {
+      this.beforeLeaveGuard((proceed = true) => {
+        if (proceed !== false) {
+          this.beforeLeaveGuard = null;
+          this.executeNavigate(cleanRoute);
+        }
+      });
+      return;
+    }
+    this.executeNavigate(cleanRoute);
+  }
+
+  executeNavigate(cleanRoute) {
     if (window.location.hash === cleanRoute) {
       this.handleRoute();
     } else {
@@ -28,14 +51,52 @@ class Router {
   }
 
   back() {
+    if (this.beforeLeaveGuard && !this._isBypassingGuard) {
+      this.beforeLeaveGuard((proceed = true) => {
+        if (proceed !== false) {
+          this.beforeLeaveGuard = null;
+          this.executeBack();
+        }
+      });
+      return;
+    }
+    this.executeBack();
+  }
+
+  executeBack() {
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      this.navigate('#home');
+      this.executeNavigate('#home');
     }
   }
 
-  handleRoute() {
+  handleRoute(event) {
+    if (this.beforeLeaveGuard && !this._isBypassingGuard) {
+      const targetHash = window.location.hash;
+      const oldHash = event?.oldURL ? new URL(event.oldURL).hash : `#${this.currentRoute || 'home'}`;
+
+      // Temporarily revert hash so user is still on current screen while popup is open
+      this._isBypassingGuard = true;
+      window.location.hash = oldHash;
+      this._isBypassingGuard = false;
+
+      this.beforeLeaveGuard((proceed = true) => {
+        if (proceed !== false) {
+          this.beforeLeaveGuard = null;
+          this._isBypassingGuard = true;
+          window.location.hash = targetHash;
+          this._isBypassingGuard = false;
+          this.executeRoute();
+        }
+      });
+      return;
+    }
+
+    this.executeRoute();
+  }
+
+  executeRoute() {
     let hash = window.location.hash.slice(1) || '';
     if (!hash) {
       if (!state.state.sessionToken) {

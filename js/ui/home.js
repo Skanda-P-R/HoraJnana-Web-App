@@ -4,6 +4,7 @@ import { repository } from '../repository.js';
 import { t } from '../i18n.js';
 import { renderTopAppBar, renderLinearProgress } from './common.js';
 import { showWelcomeTutorialDialog, startSpotlightTutorial } from './components/tutorial.js';
+import { showIosInstallModal } from './components/iosModal.js';
 
 export function renderHomeScreen(container) {
   const currentLang = state.state.lang;
@@ -16,6 +17,17 @@ export function renderHomeScreen(container) {
     showBack: false,
     showAppIcon: true,
     actions: [
+      {
+        label: t('Add to iOS', currentLang) || 'Add to iOS',
+        className: 'ios-install-badge-btn',
+        html: `
+          <img src="assets/apple-logo.png" alt="Apple" class="ios-apple-icon-img">
+          <span class="ios-install-badge-text">${t('Add to iOS', currentLang) || 'Add to iOS'}</span>
+        `,
+        onClick: () => {
+          showIosInstallModal({ lang: currentLang });
+        }
+      },
       {
         label: t('Get it on Play Store', currentLang) || 'Get it on Play Store',
         href: 'https://play.google.com/store/apps/details?id=com.hora.jnana',
