@@ -2,14 +2,11 @@ import { state } from '../../state.js';
 import { t } from '../../i18n.js';
 import { showModal } from '../common.js';
 
-/**
- * Shows the initial Welcome Tutorial Dialog
- */
 export function showWelcomeTutorialDialog({ lang = 'en', onStartTutorial, onSkip }) {
   const content = document.createElement('div');
-  content.style.padding = '8px 0';
+  content.style.padding = '4px 0';
   content.innerHTML = `
-    <p class="body-large" style="margin: 0 0 16px 0;">
+    <p class="body-large text-muted" style="margin: 0 0 18px 0;">
       ${t('Would you like to go through the app tutorial?', lang)}
     </p>
     <div style="display: flex; justify-content: flex-end; gap: 8px;">
@@ -37,9 +34,6 @@ export function showWelcomeTutorialDialog({ lang = 'en', onStartTutorial, onSkip
   });
 }
 
-/**
- * Starts the 5-step Spotlight Walkthrough Tutorial
- */
 export function startSpotlightTutorial({ lang = 'en', onFinish } = {}) {
   const stepTargetSelectors = [
     '#home-location-card',
@@ -69,7 +63,6 @@ export function startSpotlightTutorial({ lang = 'en', onFinish } = {}) {
 
   let currentStep = 0;
 
-  // Create Overlay Element
   const overlay = document.createElement('div');
   overlay.className = 'tutorial-overlay';
   overlay.innerHTML = `
@@ -77,13 +70,14 @@ export function startSpotlightTutorial({ lang = 'en', onFinish } = {}) {
       <defs>
         <mask id="tutorial-mask">
           <rect width="100%" height="100%" fill="white" />
-          <rect id="tutorial-cutout" x="0" y="0" width="0" height="0" rx="12" ry="12" fill="black" />
+          <rect id="tutorial-cutout" x="0" y="0" width="0" height="0" rx="16" ry="16" fill="black" />
         </mask>
       </defs>
-      <rect width="100%" height="100%" fill="rgba(0,0,0,0.72)" mask="url(#tutorial-mask)" />
+      <rect width="100%" height="100%" fill="rgba(0,0,0,0.74)" mask="url(#tutorial-mask)" />
     </svg>
     <div id="tutorial-tooltip-card" class="card tutorial-tooltip-card">
-      <div id="tutorial-tooltip-text" class="body-large" style="margin-bottom: 16px; line-height: 1.5;"></div>
+      <div id="tutorial-step-badge" class="pill-badge" style="align-self: flex-start; margin-bottom: 10px;">1 / 5</div>
+      <div id="tutorial-tooltip-text" class="body-large" style="margin-bottom: 18px; line-height: 1.5;"></div>
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <button id="tutorial-skip-btn" class="btn btn-text">${t('Skip', lang)}</button>
         <div style="display: flex; gap: 8px;">
@@ -98,6 +92,7 @@ export function startSpotlightTutorial({ lang = 'en', onFinish } = {}) {
 
   const cutout = overlay.querySelector('#tutorial-cutout');
   const tooltip = overlay.querySelector('#tutorial-tooltip-card');
+  const stepBadge = overlay.querySelector('#tutorial-step-badge');
   const tooltipText = overlay.querySelector('#tutorial-tooltip-text');
   const skipBtn = overlay.querySelector('#tutorial-skip-btn');
   const backBtn = overlay.querySelector('#tutorial-back-btn');
@@ -136,26 +131,28 @@ export function startSpotlightTutorial({ lang = 'en', onFinish } = {}) {
     cutout.setAttribute('width', rect.width);
     cutout.setAttribute('height', rect.height);
 
+    stepBadge.textContent = `${currentStep + 1} / ${stepTargetSelectors.length}`;
     tooltipText.textContent = stepDescriptions[currentStep];
     backBtn.style.visibility = currentStep > 0 ? 'visible' : 'hidden';
     nextBtn.textContent = currentStep === stepTargetSelectors.length - 1 ? t('Finish', lang) : t('Next', lang);
 
-    // Position tooltip card above or below highlight
     const isTopHalf = (rect.top + rect.height / 2) < (window.innerHeight / 2);
-    tooltip.style.left = '16px';
-    tooltip.style.right = '16px';
-    tooltip.style.width = 'auto';
+    const maxCardWidth = Math.min(440, window.innerWidth - 32);
+    const centeredLeft = Math.max(16, Math.min(window.innerWidth - maxCardWidth - 16, rect.left + rect.width / 2 - maxCardWidth / 2));
+
+    tooltip.style.left = `${centeredLeft}px`;
+    tooltip.style.right = 'auto';
+    tooltip.style.width = `${maxCardWidth}px`;
 
     if (currentStep === 4) {
-      // Settings step: place near top so it doesn't overlap the bottom tile
-      tooltip.style.top = '72px';
+      tooltip.style.top = '76px';
       tooltip.style.bottom = 'auto';
     } else if (isTopHalf) {
-      tooltip.style.top = `${Math.min(window.innerHeight - 180, rect.top + rect.height + 12)}px`;
+      tooltip.style.top = `${Math.min(window.innerHeight - 190, rect.top + rect.height + 14)}px`;
       tooltip.style.bottom = 'auto';
     } else {
       tooltip.style.top = 'auto';
-      tooltip.style.bottom = `${Math.min(window.innerHeight - 180, (window.innerHeight - rect.top) + 12)}px`;
+      tooltip.style.bottom = `${Math.min(window.innerHeight - 190, (window.innerHeight - rect.top) + 14)}px`;
     }
   }
 
@@ -175,7 +172,6 @@ export function startSpotlightTutorial({ lang = 'en', onFinish } = {}) {
   }
 
   window.addEventListener('resize', onResize);
-
   skipBtn.addEventListener('click', cleanup);
 
   backBtn.addEventListener('click', () => {

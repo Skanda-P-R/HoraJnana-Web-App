@@ -2,12 +2,13 @@ import { router } from '../router.js';
 import { state } from '../state.js';
 import { repository } from '../repository.js';
 import { t } from '../i18n.js';
-import { renderTopAppBar, renderDateSelector, formatDateToISO, renderSpinner } from './common.js';
+import { createAppShell, renderTopAppBar, renderDateSelector, formatDateToISO, renderSpinner, escapeHtml } from './common.js';
 
 export function renderMuhurtaScreen(container) {
   const currentLang = state.state.lang;
   let selectedDate = new Date();
 
+  const { main } = createAppShell(container, { activeRoute: 'muhurta', showNav: true });
   const screen = document.createElement('div');
   screen.className = 'screen-container';
 
@@ -26,7 +27,7 @@ export function renderMuhurtaScreen(container) {
   contentContainer.className = 'screen-content';
   screen.appendChild(contentContainer);
 
-  container.appendChild(screen);
+  main.appendChild(screen);
 
   function updateDateSelector() {
     dateSelectorContainer.innerHTML = '';
@@ -58,29 +59,37 @@ export function renderMuhurtaScreen(container) {
 
       contentContainer.innerHTML = `
         <div class="responsive-4col">
-          ${renderMuhurtaCard('Rahu Kalam', data.rahuKalam, currentLang)}
-          ${renderMuhurtaCard('Gulika', data.gulika, currentLang)}
-          ${renderMuhurtaCard('Yamaganda', data.yamaganda, currentLang)}
-          ${renderMuhurtaCard('Abhijit', data.abhijit, currentLang)}
+          ${renderMuhurtaCard('Abhijit', data.abhijit, currentLang, true)}
+          ${renderMuhurtaCard('Rahu Kalam', data.rahuKalam, currentLang, false)}
+          ${renderMuhurtaCard('Gulika', data.gulika, currentLang, false)}
+          ${renderMuhurtaCard('Yamaganda', data.yamaganda, currentLang, false)}
         </div>
       `;
     } catch (err) {
       contentContainer.innerHTML = `
-        <div class="card text-center" style="padding: 24px;">
-          <p class="text-error body-medium">${err.message || 'Failed to load Muhurta data'}</p>
+        <div class="card text-center" style="padding: 28px;">
+          <p class="text-error body-medium">${escapeHtml(err.message || 'Failed to load Muhurta data')}</p>
           <div class="spacer-md"></div>
-          <button id="retry-muhurta-btn" class="btn btn-primary">Retry</button>
+          <button id="retry-muhurta-btn" class="btn btn-primary" style="align-self: center;">Retry</button>
         </div>
       `;
       contentContainer.querySelector('#retry-muhurta-btn')?.addEventListener('click', loadData);
     }
   }
 
-  function renderMuhurtaCard(label, value, lang) {
+  function renderMuhurtaCard(label, value, lang, isAuspicious) {
+    const statusLabel = isAuspicious
+      ? (lang === 'kn' ? 'ಶುಭ ಸಮಯ' : 'Auspicious')
+      : (lang === 'kn' ? 'ತ್ಯಜ್ಯ ಕಾಲ' : 'Caution');
+    const badgeClass = isAuspicious ? 'pill-badge-auspicious' : 'pill-badge-warning';
+
     return `
-      <div class="card row-between" style="padding: 20px 16px;">
-        <span class="title-medium">${t(label, lang)}</span>
-        <span class="display-medium" style="color: var(--color-primary); font-size: 1.25rem;">${value}</span>
+      <div class="card muhurta-card ${isAuspicious ? 'auspicious' : 'inauspicious'}">
+        <div class="row-between">
+          <span class="title-medium">${t(label, lang)}</span>
+          <span class="pill-badge ${badgeClass}">${statusLabel}</span>
+        </div>
+        <div class="muhurta-time-value">${escapeHtml(value)}</div>
       </div>
     `;
   }

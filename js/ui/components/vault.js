@@ -1,7 +1,7 @@
 import { state } from '../../state.js';
 import { repository } from '../../repository.js';
 import { t } from '../../i18n.js';
-import { showDatePickerModal, showTimePickerModal, formatDateToISO, formatTimeToHHMM, showModal } from '../common.js';
+import { showDatePickerModal, showTimePickerModal, formatDateToISO, formatTimeToHHMM, showModal, escapeHtml } from '../common.js';
 
 let cachedLocations = null;
 
@@ -16,9 +16,6 @@ async function getLocations() {
   return cachedLocations;
 }
 
-/**
- * Opens the Material 3 Saved Kundalis Vault Dialog
- */
 export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = null }) {
   const modalTitle = title || t('Saved Kundalis', lang);
   let searchQuery = '';
@@ -50,7 +47,7 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
 
     modalContainer.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <h3 class="title-medium font-bold text-primary" style="margin: 0;">${modalTitle}</h3>
+        <h3 class="title-large font-bold text-primary" style="margin: 0;">${escapeHtml(modalTitle)}</h3>
         <button id="vault-toggle-form-btn" class="icon-btn" title="${showAddForm || editingProfile ? 'View List' : t('Add New Profile', lang)}">
           ${showAddForm || editingProfile ? `
             <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;">
@@ -67,7 +64,7 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
       ${(showAddForm || editingProfile) ? renderFormHtml() : renderListHtml(filtered)}
     `;
 
-    bindEvents(filtered);
+    bindEvents();
   }
 
   function renderFormHtml() {
@@ -77,7 +74,7 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
 
     return `
       <div class="vault-form-container" style="display: flex; flex-direction: column; gap: 12px; overflow-y: auto;">
-        <span class="label-large font-bold">${formTitle}</span>
+        <span class="label-large text-primary">${formTitle}</span>
 
         <div class="text-field">
           <label for="vault-name-input">${t('Name', lang)}</label>
@@ -85,14 +82,18 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <div id="vault-date-card" class="card card-clickable" style="padding: 10px; text-align: center; cursor: pointer;">
-            <span class="label-small text-muted">${t('Birth Date', lang)}</span>
-            <div class="body-medium font-bold" style="margin-top: 2px;">${dateDisplay}</div>
+          <div id="vault-date-card" class="card card-clickable selector-pill-card" style="background: var(--color-surface-variant);">
+            <div class="col" style="min-width: 0; width: 100%;">
+              <span class="label-small text-muted">${t('Birth Date', lang)}</span>
+              <div class="body-medium font-bold tabular-nums" style="margin-top: 2px;">${escapeHtml(dateDisplay)}</div>
+            </div>
           </div>
 
-          <div id="vault-time-card" class="card card-clickable" style="padding: 10px; text-align: center; cursor: pointer;">
-            <span class="label-small text-muted">${t('Birth Time', lang)}</span>
-            <div class="body-medium font-bold" style="margin-top: 2px;">${timeDisplay}</div>
+          <div id="vault-time-card" class="card card-clickable selector-pill-card" style="background: var(--color-surface-variant);">
+            <div class="col" style="min-width: 0; width: 100%;">
+              <span class="label-small text-muted">${t('Birth Time', lang)}</span>
+              <div class="body-medium font-bold mono-num" style="margin-top: 2px;">${escapeHtml(timeDisplay)}</div>
+            </div>
           </div>
         </div>
 
@@ -121,10 +122,9 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
 
   function renderListHtml(filtered) {
     return `
-      <!-- Search Input -->
       <div style="position: relative; margin-bottom: 12px; width: 100%;">
-        <input type="text" id="vault-search-input" style="width: 100%; height: 44px; padding: 0 38px 0 38px; border-radius: 24px; border: 1.5px solid var(--color-outline); background: var(--color-surface); color: var(--color-on-surface); font-size: 0.9375rem; outline: none; box-sizing: border-box;" placeholder="${t('Search Name, Date, or Place', lang)}" value="${escapeHtml(searchQuery)}">
-        <svg viewBox="0 0 24 24" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; fill: var(--color-on-surface-variant); pointer-events: none;">
+        <input type="text" id="vault-search-input" style="width: 100%; height: 44px; padding: 0 38px 0 38px; border-radius: 999px; border: 1.5px solid var(--color-border-strong); background: var(--color-surface-variant); color: var(--color-on-surface); font-size: 0.9375rem; font-family: inherit; outline: none;" placeholder="${t('Search Name, Date, or Place', lang)}" value="${escapeHtml(searchQuery)}">
+        <svg viewBox="0 0 24 24" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 19px; height: 19px; fill: var(--color-primary); pointer-events: none;">
           <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
         </svg>
         ${searchQuery ? `
@@ -136,36 +136,35 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
         ` : ''}
       </div>
 
-      <!-- Profiles List -->
       <div class="vault-list-container" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 48vh; padding-right: 4px;">
         ${filtered.length === 0 ? `
-          <div style="text-align: center; padding: 24px 8px; color: var(--color-on-surface-variant);">
+          <div style="text-align: center; padding: 28px 8px; color: var(--color-on-surface-variant);">
             ${t('No saved kundalis found', lang)}
           </div>
-        ` : filtered.map(item => `
-          <div class="card card-clickable vault-item vault-item-card" data-id="${item.id}">
-            <div class="vault-item-info">
-              <div class="vault-item-title">
-                ${escapeHtml(item.name)}
+        ` : filtered.map(item => {
+          const initial = (item.name || 'K').trim().charAt(0).toUpperCase();
+          return `
+            <div class="card card-clickable vault-item vault-item-card" data-id="${item.id}">
+              <div class="vault-avatar">${escapeHtml(initial)}</div>
+              <div class="vault-item-info">
+                <div class="vault-item-title">${escapeHtml(item.name)}</div>
+                <div class="vault-item-subtitle mono-num">${escapeHtml(item.dob)}, ${escapeHtml(item.tob)} | ${escapeHtml(item.pob || '--')}</div>
               </div>
-              <div class="vault-item-subtitle">
-                ${escapeHtml(item.dob)}, ${escapeHtml(item.tob)} | ${escapeHtml(item.pob || '--')}
+              <div class="vault-item-actions">
+                <button class="icon-btn vault-edit-btn" data-id="${item.id}" title="${t('Edit', lang)}" style="width: 32px; height: 32px;">
+                  <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: var(--color-primary);">
+                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                  </svg>
+                </button>
+                <button class="icon-btn vault-delete-btn" data-id="${item.id}" title="${t('Delete', lang)}" style="width: 32px; height: 32px;">
+                  <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: var(--color-error, #ba1a1a);">
+                    <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                  </svg>
+                </button>
               </div>
             </div>
-            <div class="vault-item-actions">
-              <button class="icon-btn vault-edit-btn" data-id="${item.id}" title="${t('Edit', lang)}" style="width: 32px; height: 32px;">
-                <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: var(--color-primary);">
-                  <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
-                </svg>
-              </button>
-              <button class="icon-btn vault-delete-btn" data-id="${item.id}" title="${t('Delete', lang)}" style="width: 32px; height: 32px;">
-                <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: var(--color-error, #ba1a1a);">
-                  <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
 
       <div style="display: flex; justify-content: flex-end; margin-top: 12px;">
@@ -174,7 +173,7 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
     `;
   }
 
-  function bindEvents(filtered) {
+  function bindEvents() {
     const toggleBtn = modalContainer.querySelector('#vault-toggle-form-btn');
     toggleBtn?.addEventListener('click', () => {
       if (showAddForm || editingProfile) {
@@ -192,7 +191,6 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
     });
 
     if (showAddForm || editingProfile) {
-      // Form bindings
       const nameInput = modalContainer.querySelector('#vault-name-input');
       nameInput?.addEventListener('input', (e) => {
         formName = e.target.value;
@@ -222,7 +220,6 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
         });
       });
 
-      // Place of Birth Autocomplete
       const pobInput = modalContainer.querySelector('#vault-pob-input');
       const pobToggleBtn = modalContainer.querySelector('#vault-pob-toggle-btn');
       const pobDropdown = modalContainer.querySelector('#vault-pob-dropdown');
@@ -312,7 +309,6 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
         render();
       });
     } else {
-      // List bindings
       const searchInput = modalContainer.querySelector('#vault-search-input');
       searchInput?.addEventListener('input', (e) => {
         searchQuery = e.target.value;
@@ -329,7 +325,6 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
         render();
       });
 
-      // Item selection
       modalContainer.querySelectorAll('.vault-item').forEach(itemEl => {
         itemEl.addEventListener('click', (e) => {
           if (e.target.closest('.vault-edit-btn') || e.target.closest('.vault-delete-btn')) return;
@@ -342,7 +337,6 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
         });
       });
 
-      // Edit item
       modalContainer.querySelectorAll('.vault-edit-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -367,7 +361,6 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
         });
       });
 
-      // Delete item
       modalContainer.querySelectorAll('.vault-delete-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -393,9 +386,4 @@ export function showSavedKundalisModal({ lang = 'en', onSelectProfile, title = n
   });
 
   render();
-}
-
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
