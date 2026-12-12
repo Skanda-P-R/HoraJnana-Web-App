@@ -653,11 +653,16 @@
 .theme-mode-swatch {
   width: 34px;
   height: 34px;
+  min-width: 34px;
+  min-height: 34px;
   border-radius: 50%;
   border: 1.5px solid var(--color-border-strong);
+  background-clip: padding-box;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .recent-colors-row {
@@ -669,11 +674,11 @@
 }
 
 .color-swatch-circle {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   cursor: pointer;
-  border: 2px solid var(--color-surface);
+  border: 1.5px solid var(--color-surface);
   box-shadow: 0 0 0 1px var(--color-border-strong);
   transition: transform 0.15s ease;
 }

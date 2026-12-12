@@ -1,6 +1,7 @@
 import { router } from '../router.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
+import { showIosInstallModal } from './components/iosModal.js';
 
 export function escapeHtml(str) {
   if (str === null || str === undefined) return '';
@@ -102,15 +103,26 @@ export function createAppShell(container, { activeRoute = 'home', showNav = true
 
     sidebar.innerHTML = `
       <div class="sidebar-brand">
-        <img src="assets/icons/icon-192.png" alt="HoraJnana" class="sidebar-brand-icon">
-        <div class="sidebar-brand-text">
-          <div class="sidebar-brand-title-row">
-            <span class="sidebar-brand-title">${t('HoraJnana', currentLang)}</span>
-            <a href="https://horajnana.com" target="_blank" rel="noopener noreferrer" class="sidebar-brand-link" aria-label="Open horajnana.com" title="horajnana.com">
-              <svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
-            </a>
+        <div class="sidebar-brand-header">
+          <img src="assets/icons/icon-192.png" alt="HoraJnana" class="sidebar-brand-icon">
+          <div class="sidebar-brand-text">
+            <div class="sidebar-brand-title-row">
+              <span class="sidebar-brand-title">${t('HoraJnana', currentLang)}</span>
+              <a href="https://horajnana.com" target="_blank" rel="noopener noreferrer" class="sidebar-brand-link" aria-label="Open horajnana.com" title="horajnana.com">
+                <svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
+              </a>
+            </div>
+            <span class="sidebar-brand-sub">${currentLang === 'kn' ? 'ಜ್ಯೋತಿಷ್ಯ ಸಂಗಾತಿ' : 'Vedic Ephemeris'}</span>
           </div>
-          <span class="sidebar-brand-sub">${currentLang === 'kn' ? 'ಜ್ಯೋತಿಷ್ಯ ಸಂಗಾತಿ' : 'Vedic Ephemeris'}</span>
+        </div>
+        <div class="sidebar-store-badges">
+          <button type="button" class="ios-install-badge-btn" aria-label="${t('Add to iOS', currentLang)}" title="${t('Add to iOS', currentLang)}">
+            <img src="assets/apple-logo.png" alt="Apple" class="ios-apple-icon-img">
+            <span class="ios-install-badge-text">${t('Add to iOS', currentLang)}</span>
+          </button>
+          <a href="https://play.google.com/store/apps/details?id=com.hora.jnana" target="_blank" rel="noopener noreferrer" class="play-store-badge-btn" aria-label="${t('Get it on Play Store', currentLang)}" title="${t('Get it on Play Store', currentLang)}">
+            <img src="assets/google-play-badge.png" alt="Get it on Google Play" class="play-store-badge-img">
+          </a>
         </div>
       </div>
 
@@ -133,6 +145,10 @@ export function createAppShell(container, { activeRoute = 'home', showNav = true
         </button>
       </div>
     `;
+
+    sidebar.querySelector('.ios-install-badge-btn')?.addEventListener('click', () => {
+      showIosInstallModal({ lang: currentLang });
+    });
 
     sidebar.querySelectorAll('[data-nav-route]').forEach(btn => {
       btn.addEventListener('click', () => {

@@ -170,18 +170,22 @@ class StateManager {
     this.notify();
   }
 
-  setCustomThemeColor(hex, saveToRecent = true) {
+  setCustomThemeColor(hex, saveToRecent = true, persist = true) {
     if (!hex) return;
     this.state.theme = 'custom';
     this.state.customThemeColor = hex;
-    localStorage.setItem('hora_theme', 'custom');
-    localStorage.setItem('hora_custom_theme_color', hex);
+    if (persist) {
+      localStorage.setItem('hora_theme', 'custom');
+      localStorage.setItem('hora_custom_theme_color', hex);
+    }
 
     if (saveToRecent) {
       const existing = Array.isArray(this.state.recentColors) ? this.state.recentColors : [];
       const updated = [hex, ...existing.filter(c => c && c.toLowerCase() !== hex.toLowerCase())].slice(0, 5);
       this.state.recentColors = updated;
-      localStorage.setItem('hora_recent_colors', JSON.stringify(updated));
+      if (persist) {
+        localStorage.setItem('hora_recent_colors', JSON.stringify(updated));
+      }
     }
 
     this.notify();

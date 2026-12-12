@@ -4,7 +4,6 @@ import { repository } from '../repository.js';
 import { t } from '../i18n.js';
 import { createAppShell, renderTopAppBar, renderLinearProgress, escapeHtml } from './common.js';
 import { showWelcomeTutorialDialog, startSpotlightTutorial } from './components/tutorial.js';
-import { showIosInstallModal } from './components/iosModal.js';
 
 export function renderHomeScreen(container) {
   const currentLang = state.state.lang;
@@ -13,27 +12,11 @@ export function renderHomeScreen(container) {
   const screen = document.createElement('div');
   screen.className = 'screen-container';
 
-  const badgeColumn = document.createElement('div');
-  badgeColumn.className = 'top-bar-badge-column';
-  badgeColumn.innerHTML = `
-    <button class="ios-install-badge-btn" aria-label="Add to iOS" title="Add to iOS">
-      <img src="assets/apple-logo.png" alt="Apple" class="ios-apple-icon-img">
-      <span class="ios-install-badge-text">Add to iOS</span>
-    </button>
-    <a href="https://play.google.com/store/apps/details?id=com.hora.jnana" target="_blank" rel="noopener noreferrer" class="play-store-badge-btn" aria-label="Get it on Google Play" title="Get it on Google Play">
-      <img src="assets/google-play-badge.png" alt="Get it on Google Play" class="play-store-badge-img">
-    </a>
-  `;
-  badgeColumn.querySelector('.ios-install-badge-btn').addEventListener('click', () => {
-    showIosInstallModal({ lang: currentLang });
-  });
-
   const topBar = renderTopAppBar({
     title: t('HoraJnana', currentLang),
     showBack: false,
     showAppIcon: true,
     actions: [
-      { element: badgeColumn },
       {
         label: t('Settings', currentLang),
         iconSvg: `

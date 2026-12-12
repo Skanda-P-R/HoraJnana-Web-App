@@ -3,16 +3,18 @@ import { state } from '../state.js';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { createAppShell, renderTopAppBar, getChartStyleIcon, showConfirmDialog, showSnackbar, escapeHtml } from './common.js';
-import { APP_VERSION } from '../config.js';
+import { getCachedAppVersion, getDynamicAppVersion } from '../config.js';
 
-export function renderSettingsScreen(container) {
+export function renderSettingsScreen(container, options = {}) {
   container.innerHTML = '';
   const currentLang = state.state.lang;
   const currentTheme = state.state.theme;
   const currentThemeMode = state.state.themeMode;
   const currentChartStyle = state.state.chartStyle;
   const currentAyanamsa = state.state.ayanamsa || 'lahiri';
-  const recentColors = Array.isArray(state.state.recentColors) ? state.state.recentColors : [];
+  let showColorWheel = Boolean(options.showColorWheel);
+  const savedCustomHex = (state.state.customThemeColor || '#2E7D32').toUpperCase();
+  let previewHex = savedCustomHex;
 
   const { main } = createAppShell(container, { activeRoute: 'settings', showNav: true });
   const screen = document.createElement('div');
@@ -52,7 +54,6 @@ export function renderSettingsScreen(container) {
   screen.appendChild(restoreFileInput);
 
   const PRESET_PALETTES = [
-    { name: 'green', color: '#2E7D32' },
     { name: 'purple', color: '#6650A4' },
     { name: 'yellow', color: '#D97706' },
     { name: 'blue', color: '#1E88E5' },
@@ -60,9 +61,9 @@ export function renderSettingsScreen(container) {
   ];
 
   content.innerHTML = `
-    <div class="responsive-2col" style="align-items: start;">
+    <div class="responsive-2col" style="align-items: stretch;">
       <!-- Left Column: Appearance -->
-      <div class="col" style="gap: 14px;">
+      <div class="col" style="gap: 14px; width: 100%; min-width: 0;">
         <!-- Language Section -->
         <div class="card settings-group-card">
           <div class="section-header-row">
@@ -93,7 +94,14 @@ export function renderSettingsScreen(container) {
               <span class="label-medium">${t('Dark', currentLang)}</span>
             </div>
             <div class="theme-mode-card ${currentThemeMode === 'system' ? 'selected' : ''}" data-mode="system">
-              <div class="theme-mode-swatch" style="background: linear-gradient(135deg, #FFFFFF 50%, #141815 50%);"></div>
+              <div class="theme-mode-swatch">
+                <svg viewBox="0 0 32 32" style="width: 100%; height: 100%; display: block;" aria-hidden="true">
+                  <g transform="rotate(-45 16 16)">
+                    <circle cx="16" cy="16" r="16" fill="#141815"/>
+                    <path d="M 0 16 A 16 16 0 0 1 32 16 Z" fill="#FFFFFF"/>
+                  </g>
+                </svg>
+              </div>
               <span class="label-medium">${t('System', currentLang)}</span>
             </div>
           </div>
@@ -104,48 +112,58 @@ export function renderSettingsScreen(container) {
           <div class="section-header-row">
             <span class="section-header-title">${t('App Colour Palette', currentLang)}</span>
             <span id="custom-hex-badge" class="pill-badge mono-num">
-              ${currentTheme === 'custom' && state.state.customThemeColor ? escapeHtml(state.state.customThemeColor) : currentTheme.toUpperCase()}
+              ${showColorWheel ? escapeHtml(previewHex) : (currentTheme === 'custom' && state.state.customThemeColor ? escapeHtml(savedCustomHex) : currentTheme.toUpperCase())}
             </span>
           </div>
 
           <!-- Preset & Default Colour Row -->
-          <div class="row-between" style="flex-wrap: wrap; gap: 10px;">
-            <div id="default-green-reset-row" class="row" style="gap: 10px; cursor: pointer;">
-              <div id="default-green-swatch" class="default-theme-circle ${currentTheme === 'green' ? 'selected' : ''}" style="background-color: #2E7D32;" title="${t('Reset to Default Colour', currentLang)}">
+          <div class="row-between" style="flex-wrap: nowrap; gap: 10px;">
+            <div id="default-green-reset-row" class="row" style="gap: 10px; cursor: pointer; flex: 1; min-width: 0; padding: 4px 0;">
+              <div id="default-green-swatch" class="default-theme-circle ${currentTheme === 'green' ? 'selected' : ''}" style="background-color: #2E7D32;" title="${t('Default', currentLang)}">
                 ${currentTheme === 'green' ? `
-                  <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: #FFFFFF;">
+                  <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: #FFFFFF;">
                     <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
                   </svg>
                 ` : ''}
               </div>
-              <span class="body-medium font-bold text-primary">
-                ${t('Reset to Default Colour', currentLang)}
+              <span class="body-small font-bold text-primary">
+                ${t('Default', currentLang)}
               </span>
             </div>
 
-            <div class="row" style="gap: 8px;">
+            <div class="row" style="gap: 8px; flex-shrink: 0;">
               ${PRESET_PALETTES.map(p => `
                 <button type="button" class="color-swatch-circle preset-swatch ${currentTheme === p.name ? 'selected' : ''}" data-preset="${p.name}" style="background-color: ${p.color};" aria-label="${p.name} theme"></button>
               `).join('')}
             </div>
           </div>
 
-          <!-- Interactive RGB Color Wheel -->
-          <div class="color-wheel-container">
+          <!-- Collapsible "Select Custom Colour" Trigger -->
+          <button type="button" id="custom-color-trigger" class="custom-color-trigger ${(currentTheme === 'custom' || showColorWheel) ? 'active' : ''}" aria-expanded="${showColorWheel ? 'true' : 'false'}">
+            <span class="row" style="gap: 10px;">
+              <span class="custom-color-rainbow-dot">
+                <span id="custom-trigger-inner-dot" class="custom-color-inner-dot" style="background-color: ${escapeHtml(savedCustomHex)}; ${currentTheme === 'custom' ? '' : 'display: none;'}"></span>
+              </span>
+              <span class="label-medium font-bold">${t('Select Custom Colour', currentLang)}</span>
+            </span>
+            <svg id="custom-color-chevron" viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor; opacity: 0.85;">
+              <path d="${showColorWheel ? 'M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z' : 'M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z'}"/>
+            </svg>
+          </button>
+
+          <!-- Collapsible RGB Color Wheel (mobile) / Always Visible (tablet & PC) -->
+          <div id="custom-color-wheel-panel" class="color-wheel-container collapsible-wheel ${showColorWheel ? 'is-open' : ''}" style="margin-top: 6px;">
             <canvas id="color-wheel-canvas" class="color-wheel-canvas" width="192" height="192"></canvas>
-            ${recentColors.length > 0 ? `
-              <div class="recent-colors-row">
-                ${recentColors.map(hex => `
-                  <button type="button" class="color-swatch-circle recent-swatch ${currentTheme === 'custom' && state.state.customThemeColor?.toLowerCase() === hex.toLowerCase() ? 'selected' : ''}" data-hex="${escapeHtml(hex)}" style="background-color: ${escapeHtml(hex)};" title="${escapeHtml(hex)}"></button>
-                `).join('')}
-              </div>
-            ` : ''}
+            <div class="custom-color-preview-row">
+              <div id="custom-preview-circle" class="custom-color-preview-circle" style="background-color: ${escapeHtml(previewHex)};"></div>
+              <span id="custom-preview-hex" class="body-medium font-bold mono-num">${escapeHtml(previewHex)}</span>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Right Column: Astrology & Account -->
-      <div class="col" style="gap: 14px;">
+      <div class="col" style="gap: 14px; width: 100%; min-width: 0;">
         <!-- Ayanamsa Section -->
         <div class="card settings-group-card">
           <div class="section-header-row">
@@ -220,7 +238,7 @@ export function renderSettingsScreen(container) {
         <div class="card settings-group-card">
           <div class="section-header-row">
             <span class="section-header-title">${t('About', currentLang)}</span>
-            <span class="pill-badge mono-num">v${APP_VERSION}</span>
+            <span id="about-version-badge" class="pill-badge mono-num">v${escapeHtml(getCachedAppVersion())}</span>
           </div>
           <div class="row" style="gap: 8px;">
             <button id="settings-licenses-btn" class="btn btn-outlined flex-1">${t('Licenses', currentLang)}</button>
@@ -249,13 +267,20 @@ export function renderSettingsScreen(container) {
   screen.appendChild(content);
   main.appendChild(screen);
 
+  const versionBadgeEl = content.querySelector('#about-version-badge');
+  getDynamicAppVersion().then((ver) => {
+    if (versionBadgeEl && versionBadgeEl.isConnected) {
+      versionBadgeEl.textContent = `v${ver}`;
+    }
+  });
+
   // Language clicks
   content.querySelectorAll('.radio-option-row').forEach(row => {
     row.addEventListener('click', () => {
       const scrollPos = window.scrollY;
       const selectedLang = row.getAttribute('data-lang');
       state.setLang(selectedLang);
-      renderSettingsScreen(container);
+      renderSettingsScreen(container, { showColorWheel });
       window.scrollTo(0, scrollPos);
     });
   });
@@ -266,7 +291,7 @@ export function renderSettingsScreen(container) {
       const scrollPos = window.scrollY;
       const mode = cardEl.getAttribute('data-mode');
       state.setThemeMode(mode);
-      renderSettingsScreen(container);
+      renderSettingsScreen(container, { showColorWheel });
       window.scrollTo(0, scrollPos);
     });
   });
@@ -275,7 +300,7 @@ export function renderSettingsScreen(container) {
   content.querySelector('#default-green-reset-row')?.addEventListener('click', () => {
     const scrollPos = window.scrollY;
     state.setTheme('green');
-    renderSettingsScreen(container);
+    renderSettingsScreen(container, { showColorWheel: false });
     window.scrollTo(0, scrollPos);
   });
 
@@ -285,36 +310,66 @@ export function renderSettingsScreen(container) {
       const scrollPos = window.scrollY;
       const preset = swatch.getAttribute('data-preset');
       state.setTheme(preset);
-      renderSettingsScreen(container);
+      renderSettingsScreen(container, { showColorWheel: false });
       window.scrollTo(0, scrollPos);
     });
   });
 
-  // Recent custom color swatches
-  content.querySelectorAll('.recent-swatch').forEach(swatch => {
-    swatch.addEventListener('click', () => {
-      const scrollPos = window.scrollY;
-      const hex = swatch.getAttribute('data-hex');
-      state.setCustomThemeColor(hex);
-      renderSettingsScreen(container);
-      window.scrollTo(0, scrollPos);
-    });
-  });
-
-  // Interactive RGB Color Wheel
-  const canvasEl = content.querySelector('#color-wheel-canvas');
+  // Collapsible Custom Colour Wheel Trigger
+  const customTriggerEl = content.querySelector('#custom-color-trigger');
+  const wheelPanelEl = content.querySelector('#custom-color-wheel-panel');
+  const chevronPathEl = content.querySelector('#custom-color-chevron path');
   const hexBadge = content.querySelector('#custom-hex-badge');
+  const previewCircleEl = content.querySelector('#custom-preview-circle');
+  const previewHexEl = content.querySelector('#custom-preview-hex');
+  const triggerInnerDotEl = content.querySelector('#custom-trigger-inner-dot');
+
+  customTriggerEl?.addEventListener('click', () => {
+    showColorWheel = !showColorWheel;
+    wheelPanelEl?.classList.toggle('is-open', showColorWheel);
+    customTriggerEl.classList.toggle('active', state.state.theme === 'custom' || showColorWheel);
+    customTriggerEl.setAttribute('aria-expanded', showColorWheel ? 'true' : 'false');
+    if (chevronPathEl) {
+      chevronPathEl.setAttribute(
+        'd',
+        showColorWheel
+          ? 'M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z'
+          : 'M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z'
+      );
+    }
+    if (hexBadge) {
+      hexBadge.textContent = showColorWheel
+        ? previewHex
+        : (state.state.theme === 'custom' && state.state.customThemeColor ? previewHex : state.state.theme.toUpperCase());
+    }
+  });
+
+  // Interactive RGB Color Wheel (60fps rAF-throttled dynamic theme preview; commit to storage on release)
+  const canvasEl = content.querySelector('#color-wheel-canvas');
+  const defaultSwatchEl = content.querySelector('#default-green-swatch');
+  const presetSwatches = content.querySelectorAll('.preset-swatch');
   if (canvasEl) {
-    initColorWheel(canvasEl, state.state.customThemeColor || '#2E7D32', (hex) => {
-      state.setCustomThemeColor(hex, false);
+    initColorWheel(canvasEl, savedCustomHex, (hex) => {
+      previewHex = hex;
+      state.setCustomThemeColor(hex, false, false);
       if (hexBadge) hexBadge.textContent = hex;
+      if (previewCircleEl) previewCircleEl.style.backgroundColor = hex;
+      if (previewHexEl) previewHexEl.textContent = hex;
+      customTriggerEl?.classList.add('active');
+      if (triggerInnerDotEl) {
+        triggerInnerDotEl.style.backgroundColor = hex;
+        triggerInnerDotEl.style.display = '';
+      }
+      if (defaultSwatchEl?.classList.contains('selected')) {
+        defaultSwatchEl.classList.remove('selected');
+        defaultSwatchEl.innerHTML = '';
+      }
+      presetSwatches.forEach((s) => s.classList.remove('selected'));
     }, (finalHex) => {
       if (finalHex) {
-        state.setCustomThemeColor(finalHex, true);
+        previewHex = finalHex;
+        state.setCustomThemeColor(finalHex, true, true);
       }
-      const scrollPos = window.scrollY;
-      renderSettingsScreen(container);
-      window.scrollTo(0, scrollPos);
     });
   }
 
@@ -324,7 +379,7 @@ export function renderSettingsScreen(container) {
       const scrollPos = window.scrollY;
       const ayanamsa = tile.getAttribute('data-ayanamsa');
       state.setAyanamsa(ayanamsa);
-      renderSettingsScreen(container);
+      renderSettingsScreen(container, { showColorWheel });
       window.scrollTo(0, scrollPos);
     });
   });
@@ -335,7 +390,7 @@ export function renderSettingsScreen(container) {
       const scrollPos = window.scrollY;
       const style = tile.getAttribute('data-style');
       state.setChartStyle(style);
-      renderSettingsScreen(container);
+      renderSettingsScreen(container, { showColorWheel });
       window.scrollTo(0, scrollPos);
     });
   });
@@ -491,46 +546,52 @@ function initColorWheel(canvasEl, initialHex, onColorChange, onDragEnd) {
     currentHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
   }
 
+  // Pre-render the static rainbow gradient disc once onto an offscreen buffer
+  const wheelBuffer = document.createElement('canvas');
+  wheelBuffer.width = width;
+  wheelBuffer.height = height;
+  const bufCtx = wheelBuffer.getContext('2d');
+
+  bufCtx.save();
+  bufCtx.beginPath();
+  bufCtx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  bufCtx.closePath();
+  bufCtx.clip();
+
+  if (bufCtx.createConicGradient) {
+    const conicGrad = bufCtx.createConicGradient(0, centerX, centerY);
+    conicGrad.addColorStop(0, '#FF0000');
+    conicGrad.addColorStop(1 / 6, '#FFFF00');
+    conicGrad.addColorStop(2 / 6, '#00FF00');
+    conicGrad.addColorStop(3 / 6, '#00FFFF');
+    conicGrad.addColorStop(4 / 6, '#0000FF');
+    conicGrad.addColorStop(5 / 6, '#FF00FF');
+    conicGrad.addColorStop(1, '#FF0000');
+    bufCtx.fillStyle = conicGrad;
+    bufCtx.fillRect(0, 0, width, height);
+  } else {
+    for (let angle = 0; angle < 360; angle++) {
+      const startAngle = (angle - 1) * Math.PI / 180;
+      const endAngle = (angle + 1) * Math.PI / 180;
+      bufCtx.beginPath();
+      bufCtx.moveTo(centerX, centerY);
+      bufCtx.arc(centerX, centerY, radius, startAngle, endAngle);
+      bufCtx.closePath();
+      bufCtx.fillStyle = `hsl(${angle}, 100%, 50%)`;
+      bufCtx.fill();
+    }
+  }
+
+  const radialGrad = bufCtx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+  radialGrad.addColorStop(0, '#FFFFFF');
+  radialGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  bufCtx.fillStyle = radialGrad;
+  bufCtx.fillRect(0, 0, width, height);
+  bufCtx.restore();
+
   function drawWheel() {
     ctx.clearRect(0, 0, width, height);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-
-    if (ctx.createConicGradient) {
-      const conicGrad = ctx.createConicGradient(0, centerX, centerY);
-      conicGrad.addColorStop(0, '#FF0000');
-      conicGrad.addColorStop(1 / 6, '#FFFF00');
-      conicGrad.addColorStop(2 / 6, '#00FF00');
-      conicGrad.addColorStop(3 / 6, '#00FFFF');
-      conicGrad.addColorStop(4 / 6, '#0000FF');
-      conicGrad.addColorStop(5 / 6, '#FF00FF');
-      conicGrad.addColorStop(1, '#FF0000');
-      ctx.fillStyle = conicGrad;
-      ctx.fillRect(0, 0, width, height);
-    } else {
-      for (let angle = 0; angle < 360; angle++) {
-        const startAngle = (angle - 1) * Math.PI / 180;
-        const endAngle = (angle + 1) * Math.PI / 180;
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY);
-        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
-        ctx.closePath();
-        ctx.fillStyle = `hsl(${angle}, 100%, 50%)`;
-        ctx.fill();
-      }
-    }
-
-    const radialGrad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
-    radialGrad.addColorStop(0, '#FFFFFF');
-    radialGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = radialGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.restore();
+    ctx.drawImage(wheelBuffer, 0, 0);
 
     const angleRad = (currentHsv.h * Math.PI) / 180;
     const dist = currentHsv.s * radius;
@@ -549,12 +610,18 @@ function initColorWheel(canvasEl, initialHex, onColorChange, onDragEnd) {
     ctx.fill();
   }
 
-  function handlePointer(e) {
-    const rect = canvasEl.getBoundingClientRect();
-    const scaleX = canvasEl.width / rect.width;
-    const scaleY = canvasEl.height / rect.height;
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  let isDragging = false;
+  let lastPickedHex = null;
+  let cachedRect = null;
+  let rafId = null;
+  let pendingClientX = 0;
+  let pendingClientY = 0;
+
+  function applyPoint(clientX, clientY) {
+    const rect = cachedRect || canvasEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const scaleX = width / rect.width;
+    const scaleY = height / rect.height;
 
     const x = (clientX - rect.left) * scaleX;
     const y = (clientY - rect.top) * scaleY;
@@ -571,30 +638,46 @@ function initColorWheel(canvasEl, initialHex, onColorChange, onDragEnd) {
 
     const rgb = hsvToRgb(angleDeg, sat, 1);
     const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
-    lastPickedHex = hex;
-    onColorChange(hex);
+    if (hex !== lastPickedHex) {
+      lastPickedHex = hex;
+      onColorChange(hex);
+    }
   }
 
-  let isDragging = false;
-  let lastPickedHex = null;
   canvasEl.addEventListener('pointerdown', (e) => {
     isDragging = true;
-    canvasEl.setPointerCapture(e.pointerId);
-    handlePointer(e);
+    cachedRect = canvasEl.getBoundingClientRect();
+    document.documentElement.dataset.themeDragging = 'true';
+    try { canvasEl.setPointerCapture(e.pointerId); } catch (_) {}
+    applyPoint(e.clientX, e.clientY);
   });
 
   canvasEl.addEventListener('pointermove', (e) => {
-    if (isDragging) {
-      handlePointer(e);
+    if (!isDragging) return;
+    pendingClientX = e.clientX;
+    pendingClientY = e.clientY;
+    if (rafId === null) {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (isDragging) {
+          applyPoint(pendingClientX, pendingClientY);
+        }
+      });
     }
   });
 
   const stopDrag = (e) => {
-    if (isDragging) {
-      isDragging = false;
-      try { canvasEl.releasePointerCapture(e.pointerId); } catch (_) {}
-      if (onDragEnd) onDragEnd(lastPickedHex);
+    if (!isDragging) return;
+    isDragging = false;
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+      applyPoint(e.clientX, e.clientY);
     }
+    delete document.documentElement.dataset.themeDragging;
+    cachedRect = null;
+    try { canvasEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (onDragEnd) onDragEnd(lastPickedHex);
   };
 
   canvasEl.addEventListener('pointerup', stopDrag);
